@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Subjects — Eco &amp; Evo Jobs{% endblock %}
+{% block body_class %}page-subjects{% endblock %}
+{% block content %}
+<section class="cloud-header">
+  <h2 class="cloud-title">Explore subjects</h2>
+  <p class="cloud-sub">
+    Terms extracted from job subject fields. Click any word or phrase to filter the main listings.
+  </p>
+  <div class="cloud-tools">
+    <label class="search-field cloud-search-field" for="cloud-search">
+      <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+        <path d="M16.5 16.5L21 21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+      </svg>
+      <input type="search" id="cloud-search" class="search-input" placeholder="Filter subjects…" autocomplete="off" aria-label="Filter subjects">
+    </label>
+    <div class="view-switch cloud-view-switch" role="group" aria-label="Subject view">
+      <button type="button" class="view-switch-btn is-active" id="cloud-view-cloud" aria-pressed="true">Cloud</button>
+      <button type="button" class="view-switch-btn" id="cloud-view-list" aria-pressed="false">List</button>
+    </div>
+  </div>
+  <p class="cloud-meta" id="cloud-meta">Loading…</p>
+</section>
+
+<section class="cloud-panel" id="cloud-panel" aria-label="Subject word cloud">
+  <p class="empty-state">Loading subject terms…</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.JobBoardsPage = "cloud";
+</script>
+<script src="{{ base_path }}static/js/cloud.js?v=nhm2"></script>
+{% endblock %}

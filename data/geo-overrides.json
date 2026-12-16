@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "aliases": {
+    "ColumbiaU": "Columbia University",
+    "LundU": "Lund University",
+    "UIowa": "University of Iowa",
+    "UCLA": "University of California, Los Angeles"
+  },
+  "overrides": [
+    {
+      "id": "lund-university-campus",
+      "match": {
+        "institution_normalized": "lund university",
+        "country_code": "se"
+      },
+      "organization_id": "ror:02z31g829",
+      "geographic_id": "campus:lund-university",
+      "latitude": 55.712,
+      "longitude": 13.210,
+      "precision": "campus",
+      "note": "Verified Lund University main campus area",
+      "source_url": "https://ror.org/02z31g829"
+    }
+  ],
+  "exclusions": [
+    {
+      "id": "bare-job-token",
+      "match": {
+        "institution_normalized": "job"
+      },
+      "reason": "Generic token; do not resolve to OSM/GeoNames feature named Job"
+    },
+    {
+      "id": "remote-only",
+      "match": {
+        "location_normalized": "remote"
+      },
+      "reason": "Remote positions must not receive an arbitrary physical pin"
+    }
+  ]
+}

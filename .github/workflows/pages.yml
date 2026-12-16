@@ -1,0 +1,174 @@
+name: Deploy GitHub Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Why this deploy was triggered"
+        required: false
+        default: "manual"
+  push:
+    branches: [main]
+    paths:
+      - "static/**"
+      - "templates/**"
+      - "jobboards/static_publish.py"
+      - "jobboards/rss_feeds.py"
+      - "jobboards/db.py"
+      - "scripts/publish_static.py"
+      - "scripts/ci_restore_release_db.py"
+      - ".github/workflows/pages.yml"
+      - "data/geo-overrides.json"
+  workflow_call:
+    inputs:
+      reason:
+        description: "Why this deploy was triggered"
+        type: string
+        required: false
+        default: "jobs-refresh"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Download validated jobs-snapshot-latest (authoritative)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$HOME/.local/share/JobBoards"
+          python scripts/ci_restore_release_db.py \
+            --repo "${{ github.repository }}" \
+            --tag jobs-snapshot-latest \
+            --manifest-pattern "jobs-snapshot-manifest.json" \
+            --sqlite-name jobs.db \
+            --out "$HOME/.local/share/JobBoards/jobs.db" \
+            --min-jobs 1 \
+            --require-tables jobs
+          echo "SNAPSHOT_SHA=$(python -c "import json;print(json.load(open('$HOME/.local/share/JobBoards/jobs.db.manifest.json'))['sqlite_sha256'])")" >> "$GITHUB_ENV"
+          ls -lh "$HOME/.local/share/JobBoards/jobs.db"
+
+      - name: Build static site (no scrape, no geocode)
+        env:
+          SKIP_GEOCODE: "1"
+          PYTHONUNBUFFERED: "1"
+        run: |
+          echo "Deploy reason: ${{ inputs.reason || github.event.inputs.reason || 'push' }}"
+          echo "Snapshot sha: $SNAPSHOT_SHA"
+          python -u scripts/publish_static.py --out _site --no-scrape --skip-geocode
+
+      - name: Validate site output
+        id: validate
+        run: |
+          test -f _site/index.html
+          test -f _site/data/jobs.json
+          test -f _site/data/map-jobs.json
+          test -f _site/data/meta.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          meta = json.loads(Path("_site/data/meta.json").read_text(encoding="utf-8"))
+          jobs = json.loads(Path("_site/data/jobs.json").read_text(encoding="utf-8"))
+          n = len(jobs.get("jobs") or [])
+          ms = meta.get("map_summary") or {}
+          print(f"Published jobs: {n}")
+          print("map_summary", ms)
+          if n < 1:
+              raise SystemExit("Refusing to deploy empty jobs.json")
+          if "jobs_campus_precision" not in ms or "jobs_city_precision" not in ms:
+              raise SystemExit("meta.map_summary missing precision fields — refusing stale/incomplete geo payload")
+          if ms.get("jobs_on_map", 0) < 1 and ms.get("mapped", 0) < 1:
+              raise SystemExit("Refusing to deploy site with zero mapped jobs")
+          Path("/tmp/expected-meta.json").write_text(json.dumps(meta), encoding="utf-8")
+          print(f"generated_at={meta.get('generated_at')}")
+          PY
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Wait for github-pages artifact visibility
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          DELAYS="2 4 8 16 32"
+          for d in $DELAYS; do
+            COUNT=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" \
+              --jq '[.artifacts[] | select(.name=="github-pages" and .expired==false)] | length')
+            echo "github-pages artifacts visible: $COUNT (waited next ${d}s if zero)"
+            if [ "$COUNT" -ge 1 ]; then
+              exit 0
+            fi
+            sleep "$d"
+          done
+          echo "::error::github-pages artifact not visible after retries"
+          gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts" || true
+          exit 1
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Verify live meta.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -u - <<'PY'
+          import json, time, urllib.request
+          from pathlib import Path
+          expected = json.loads(Path("/tmp/expected-meta.json").read_text(encoding="utf-8"))
+          want = expected.get("generated_at")
+          urls = [
+              "https://calebcharpentier.com/EcoEvoJobSearcher/data/meta.json",
+              "https://calcharp.github.io/EcoEvoJobSearcher/data/meta.json",
+          ]
+          delays = [5, 10, 20, 40, 60]
+          last_err = None
+          for delay in delays:
+              time.sleep(delay)
+              for base in urls:
+                  url = f"{base}?t={int(time.time())}"
+                  try:
+                      with urllib.request.urlopen(url, timeout=30) as resp:
+                          live = json.loads(resp.read().decode("utf-8"))
+                  except Exception as exc:  # noqa: BLE001
+                      last_err = exc
+                      print(f"fetch failed {url}: {exc}")
+                      continue
+                  ms = live.get("map_summary") or {}
+                  print(url, "generated_at", live.get("generated_at"), "map", ms)
+                  if live.get("generated_at") == want and "jobs_campus_precision" in ms:
+                      print("LIVE VERIFIED", url)
+                      raise SystemExit(0)
+              print(f"Not propagated yet (want generated_at={want})")
+          print("ERROR: live meta.json did not match deployment after retries", last_err)
+          raise SystemExit(1)
+          PY

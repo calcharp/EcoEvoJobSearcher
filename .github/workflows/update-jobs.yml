@@ -1,0 +1,196 @@
+name: Update jobs
+
+on:
+  workflow_dispatch:
+    inputs:
+      skip_scrape:
+        description: "Skip scraping; resolve geography on existing jobs.db only"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "0 */4 * * *"
+  # Scraper code changes only — geography fixes should use workflow_dispatch
+  # (optionally with skip_scrape=true) so CI is not trapped in a long scrape.
+  push:
+    paths:
+      - "jobboards/scrape/**"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: update-jobs
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Restore jobs.db cache (seed only; not Pages source of truth)
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/JobBoards/jobs.db
+          key: jobs-db-seed-${{ github.run_number }}
+          restore-keys: |
+            jobs-db-
+
+      - name: Prefer jobs-snapshot-latest when available
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$HOME/.local/share/JobBoards"
+          set +e
+          python scripts/ci_restore_release_db.py \
+            --repo "${{ github.repository }}" \
+            --tag jobs-snapshot-latest \
+            --manifest-pattern "jobs-snapshot-manifest.json" \
+            --sqlite-name jobs.db \
+            --out "$HOME/.local/share/JobBoards/jobs.db" \
+            --min-jobs 1 \
+            --require-tables jobs
+          STATUS=$?
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            if [ -f "$HOME/.local/share/JobBoards/jobs.db" ]; then
+              echo "Using cached jobs.db as scrape/geo seed (no release snapshot yet)."
+              ls -lh "$HOME/.local/share/JobBoards/jobs.db"
+            else
+              echo "No snapshot or cache; scrape must populate jobs.db."
+            fi
+          fi
+
+      - name: Download and validate geographic reference (required)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$HOME/.local/share/JobBoards"
+          REF="$HOME/.local/share/JobBoards/geo-reference.sqlite"
+          python scripts/ci_restore_release_db.py \
+            --repo "${{ github.repository }}" \
+            --tag geo-reference-latest \
+            --manifest-pattern "geo-reference-manifest.json" \
+            --sqlite-name geo-reference.sqlite \
+            --out "$REF" \
+            --require-tables organizations cities reference_metadata
+          echo "JOBBOARDS_GEO_REFERENCE=$REF" >> "$GITHUB_ENV"
+          python - <<PY
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, ".")
+          from jobboards.geo.reference import validate_reference_database
+          info = validate_reference_database(
+              Path("$REF"),
+              min_organizations=1000,
+              min_cities=1000,
+          )
+          print(info)
+          PY
+
+      - name: Scrape + offline geocode
+        env:
+          SKIP_GEOCODE: "0"
+          JOBBOARDS_GEO_REFERENCE: ${{ env.JOBBOARDS_GEO_REFERENCE }}
+          JOBBOARDS_MIN_ORGS: "1000"
+          PYTHONUNBUFFERED: "1"
+        run: |
+          SKIP_SCRAPE_FLAG=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.skip_scrape }}" = "true" ]; then
+            SKIP_SCRAPE_FLAG="--skip-scrape"
+            if [ ! -f "$HOME/.local/share/JobBoards/jobs.db" ]; then
+              echo "::error::skip_scrape requires an existing jobs.db (jobs-snapshot-latest or cache)"
+              exit 1
+            fi
+          fi
+          python -u scripts/update_jobs.py $SKIP_SCRAPE_FLAG --min-organizations 1000
+
+      - name: Package jobs snapshot
+        run: |
+          python -u - <<'PY'
+          import hashlib, json, sqlite3, tarfile, sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+          sys.path.insert(0, ".")
+          from jobboards.geocode import validate_snapshot_geography, geo_stats
+          from jobboards.geo.store import map_coverage_summary
+          from jobboards.config import db_path
+
+          src = db_path()
+          assert src.is_file(), src
+          stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+          snap = Path(f"/tmp/jobs-{stamp}.db")
+          src_conn = sqlite3.connect(src)
+          dst_conn = sqlite3.connect(snap)
+          with dst_conn:
+              src_conn.backup(dst_conn)
+          dst_conn.close()
+          src_conn.close()
+
+          c = sqlite3.connect(snap)
+          ok = c.execute("PRAGMA integrity_check").fetchone()[0]
+          n = c.execute("SELECT COUNT(*) FROM jobs").fetchone()[0]
+          c.close()
+          assert ok == "ok", ok
+          assert n > 0, "refusing empty snapshot"
+
+          # Validate geography against live app DB (same content as snapshot)
+          summary = validate_snapshot_geography()
+          coverage = summary["coverage"]
+          stats = geo_stats()
+          print("geo_stats", stats)
+          print("coverage", coverage)
+
+          archive = Path("/tmp/jobs-current.tar.gz")
+          with tarfile.open(archive, "w:gz") as tar:
+              tar.add(snap, arcname="jobs.db")
+          manifest = {
+              "built_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+              "jobs": n,
+              "jobs_on_map": coverage["jobs_on_map"],
+              "jobs_campus_precision": coverage.get("jobs_campus_precision", 0),
+              "jobs_city_precision": coverage.get("jobs_city_precision", 0),
+              "jobs_unresolved": coverage.get("jobs_unresolved", 0),
+              "jobs_pending": coverage.get("jobs_pending", 0),
+              "sqlite_sha256": hashlib.sha256(snap.read_bytes()).hexdigest(),
+              "archive": "jobs-current.tar.gz",
+              "archive_sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+          }
+          Path("/tmp/jobs-snapshot-manifest.json").write_text(
+              json.dumps(manifest, indent=2), encoding="utf-8"
+          )
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Publish jobs-snapshot release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG=jobs-snapshot-latest
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Jobs snapshot (latest)" --notes "Validated jobs.db snapshot for EcoEvo Job Searcher."
+          gh release upload "$TAG" /tmp/jobs-current.tar.gz /tmp/jobs-snapshot-manifest.json --clobber
+
+      - name: Trigger Pages deploy for data refresh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh workflow run pages.yml -f reason=jobs-refresh
+          echo "Dispatched pages.yml"
+          # Confirm the workflow run appears
+          sleep 5
+          RUN_ID=$(gh run list --workflow=pages.yml --limit 1 --json databaseId,status,event,displayTitle --jq '.[0].databaseId')
+          echo "Latest pages run id: $RUN_ID"
+          test -n "$RUN_ID"

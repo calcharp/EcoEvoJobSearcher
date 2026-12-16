@@ -1,0 +1,65 @@
+[
+  {
+    "geonames_id": 5809844,
+    "name": "Seattle",
+    "admin1": "Washington",
+    "country_code": "us",
+    "latitude": 47.6062,
+    "longitude": -122.3321,
+    "population": 749256
+  },
+  {
+    "geonames_id": 2867714,
+    "name": "Munich",
+    "admin1": "Bavaria",
+    "country_code": "de",
+    "latitude": 48.1374,
+    "longitude": 11.5755,
+    "population": 1488202
+  },
+  {
+    "geonames_id": 2653941,
+    "name": "Cambridge",
+    "admin1": "England",
+    "country_code": "gb",
+    "latitude": 52.2053,
+    "longitude": 0.1218,
+    "population": 145674
+  },
+  {
+    "geonames_id": 4931972,
+    "name": "Cambridge",
+    "admin1": "Massachusetts",
+    "country_code": "us",
+    "latitude": 42.3736,
+    "longitude": -71.1097,
+    "population": 118403
+  },
+  {
+    "geonames_id": 2805615,
+    "name": "Würzburg",
+    "admin1": "Bavaria",
+    "country_code": "de",
+    "latitude": 49.7939,
+    "longitude": 9.9512,
+    "population": 133799
+  },
+  {
+    "geonames_id": 2988507,
+    "name": "Paris",
+    "admin1": "Île-de-France",
+    "country_code": "fr",
+    "latitude": 48.8566,
+    "longitude": 2.3522,
+    "population": 2138551
+  },
+  {
+    "geonames_id": 3014720,
+    "name": "Job",
+    "admin1": "Auvergne-Rhône-Alpes",
+    "country_code": "fr",
+    "latitude": 45.6167,
+    "longitude": 3.75,
+    "population": 400
+  }
+]

@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+{% block title %}Eco &amp; Evo Jobs{% endblock %}
+{% block body_class %}page-index{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
+<link rel="alternate" type="application/rss+xml" title="Eco &amp; Evo Jobs — New this Week" href="{{ base_path }}feed-week.xml">
+<link rel="alternate" type="application/rss+xml" title="Eco &amp; Evo Jobs — All open jobs" href="{{ base_path }}feed-all.xml">
+{% endblock %}
+{% block content %}
+<section class="toolbar" id="toolbar">
+  <div class="toolbar-row toolbar-row-primary">
+    <div class="search-field" id="primary-search-wrap">
+      <svg class="search-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+        <circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+        <path d="M16.5 16.5L21 21" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+      </svg>
+      <div class="search-control" id="search-control">
+        <div class="search-tokens" id="search-tokens" aria-label="Active search terms"></div>
+        <input
+          type="search"
+          class="search-input"
+          id="primary-search"
+          placeholder="Search jobs, institutions, subjects…"
+          autocomplete="off"
+          enterkeyhint="search"
+          aria-label="Search jobs, institutions, subjects"
+          aria-autocomplete="list"
+          aria-controls="search-suggest"
+        >
+      </div>
+      <div class="search-match-mode" id="search-match-mode" hidden role="group" aria-label="Match mode">
+        <button type="button" class="search-match-btn is-active" data-join="OR" aria-pressed="true">Any</button>
+        <button type="button" class="search-match-btn" data-join="AND" aria-pressed="false">All</button>
+      </div>
+      <button type="button" class="search-clear" id="primary-search-clear" hidden aria-label="Clear all search terms">×</button>
+    </div>
+
+    <div class="toolbar-side">
+      <div class="toolbar-checks">
+        <label class="check-toggle">
+          <input type="checkbox" id="open-jobs-toggle" checked>
+          <span class="check-box" aria-hidden="true"></span>
+          <span>Open only</span>
+        </label>
+        <label class="check-toggle">
+          <input type="checkbox" id="new-jobs-btn">
+          <span class="check-box" aria-hidden="true"></span>
+          <span>New this week</span>
+        </label>
+      </div>
+
+      <div class="toolbar-controls">
+        <button type="button" class="control-btn" id="filters-toggle" aria-expanded="false" aria-controls="query-advanced">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M4 7h16M7 12h10M10 17h4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+          Filters
+          <span class="control-badge" id="filters-badge" hidden>0</span>
+        </button>
+
+        <div class="dates-control" id="dates-control">
+          <button type="button" class="control-btn" id="dates-toggle" aria-expanded="false" aria-controls="date-range-panel">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+              <rect x="3.5" y="5" width="17" height="15" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75"/>
+              <path d="M8 3.5v3M16 3.5v3M3.5 10h17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+            </svg>
+            Dates
+            <span class="dates-summary" id="dates-summary"></span>
+          </button>
+          <div class="date-range-panel" id="date-range-panel" hidden>
+            <div class="date-range-slider" id="date-range-slider">
+              <div class="date-range-field" role="group" aria-label="Timeline date">
+                <button type="button" class="date-range-field-btn is-active" data-field="posted_at" aria-pressed="true">Posted</button>
+                <button type="button" class="date-range-field-btn" data-field="apply_by" aria-pressed="false">Deadline</button>
+              </div>
+              <div class="date-range-track-wrap">
+                <div class="date-range-notches" id="date-range-notches" aria-hidden="true"></div>
+                <div class="date-range-histogram" id="date-range-histogram"></div>
+                <div class="date-range-track">
+                  <div class="date-range-fill" id="date-range-fill"></div>
+                  <button type="button" class="date-range-thumb" id="date-thumb-min" aria-label="Range start"></button>
+                  <button type="button" class="date-range-thumb" id="date-thumb-max" aria-label="Range end"></button>
+                </div>
+              </div>
+              <div class="date-range-inputs">
+                <label class="date-input-label">
+                  <span>From</span>
+                  <input type="date" id="date-from-input" class="date-input">
+                </label>
+                <label class="date-input-label">
+                  <span>To</span>
+                  <input type="date" id="date-to-input" class="date-input">
+                </label>
+                <button type="button" class="control-btn control-btn-ghost" id="date-range-clear">Clear dates</button>
+              </div>
+              <p class="date-range-label" id="date-range-label">All time</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="query-advanced" id="query-advanced" hidden>
+    <div class="advanced-row">
+      <label class="control-select-wrap" for="source-filter">
+        <span class="advanced-label">Source</span>
+        <select class="control-select" id="source-filter" aria-label="Filter by source">
+          <option value="all">All sources</option>
+          <option value="ecoevojobs">ecoevojobs</option>
+          <option value="evoldir">EvolDir</option>
+        </select>
+      </label>
+      <label class="control-select-wrap" for="position-filter">
+        <span class="advanced-label">Position</span>
+        <select class="control-select" id="position-filter" aria-label="Filter by position type">
+          <option value="all">All types</option>
+          <option value="postdoc">Postdoc</option>
+          <option value="faculty">Faculty / academic</option>
+          <option value="staff">Research staff</option>
+          <option value="curator">Museum / curator</option>
+          <option value="government">Government</option>
+          <option value="ngo">NGO / non-profit</option>
+          <option value="industry">Industry</option>
+          <option value="leadership">Leadership / admin</option>
+          <option value="other">Other</option>
+        </select>
+      </label>
+      <button type="button" class="clause-add-btn" id="clause-add-btn">+ Add condition</button>
+      <button type="button" class="filter-stack-clear" id="filter-stack-clear">Reset</button>
+    </div>
+    <div class="active-chips" id="filter-stack"></div>
+    <div class="clause-list" id="clause-list"></div>
+  </div>
+</section>
+
+<section class="jobs-map-layout" id="jobs-map-layout">
+  <div class="jobs-panel">
+    <div class="jobs-panel-header" id="jobs-panel-header">
+      <p class="jobs-result-count" id="jobs-result-count" aria-live="polite">Loading…</p>
+      <div class="jobs-header-actions">
+        <label class="sort-compact-wrap" for="sort-combo">
+          <span class="visually-hidden">Sort by</span>
+          <select class="control-select sort-combo" id="sort-combo" aria-label="Sort jobs">
+            <option value="posted_at:desc">Newest first</option>
+            <option value="posted_at:asc">Oldest first</option>
+            <option value="apply_by:asc">Deadline ↑</option>
+            <option value="apply_by:desc">Deadline ↓</option>
+            <option value="updated_at:desc">Updated ↓</option>
+            <option value="updated_at:asc">Updated ↑</option>
+            <option value="institution:asc">Name A–Z</option>
+            <option value="institution:desc">Name Z–A</option>
+          </select>
+        </label>
+        <input type="hidden" id="sort-filter" value="posted_at">
+        <input type="hidden" id="order-filter" value="desc">
+
+        <div class="view-switch" role="group" aria-label="View mode">
+          <button type="button" class="view-switch-btn is-active" id="view-list-btn" data-view="list" aria-pressed="true">List</button>
+          <button type="button" class="view-switch-btn" id="view-map-btn" data-view="map" aria-pressed="false">Map</button>
+        </div>
+
+        <div class="jobs-shortlist" id="jobs-shortlist">
+          <button type="button" class="text-action" id="jobs-shortlist-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="jobs-shortlist-menu" title="Shortlist">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M7.75 3.75h8.5A1 1 0 0 1 17.25 4.75v14.2L12 15.55 6.75 18.95V4.75a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/></svg>
+            Shortlist
+            <span class="jobs-shortlist-count tabular" id="jobs-shortlist-count" hidden></span>
+          </button>
+          <div class="jobs-shortlist-menu" id="jobs-shortlist-menu" role="menu" hidden>
+            <p class="jobs-menu-hint">Saved in this tab for this session.</p>
+            <button type="button" role="menuitem" id="shortlist-view">View shortlist</button>
+            <button type="button" role="menuitem" id="shortlist-add-matches">Add all matching jobs</button>
+            <button type="button" role="menuitem" id="shortlist-copy-share">Copy share link</button>
+            <p class="jobs-menu-hint" id="shortlist-share-note" hidden></p>
+            <button type="button" role="menuitem" id="shortlist-export-csv">Export CSV</button>
+            <button type="button" role="menuitem" id="shortlist-export-ics">Export calendar</button>
+            <p class="jobs-menu-hint" id="shortlist-ics-note" hidden></p>
+            <button type="button" role="menuitem" id="shortlist-clear">Clear shortlist</button>
+            <p class="jobs-menu-hint">Anyone with a share link can view these selected jobs.</p>
+          </div>
+        </div>
+        <div class="jobs-rss" id="jobs-rss">
+          <button type="button" class="text-action" id="jobs-rss-toggle" aria-expanded="false" aria-haspopup="true" aria-controls="jobs-rss-menu" title="RSS feeds">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 19a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM5 5c7.18 0 13 5.82 13 13M5 11a7 7 0 0 1 7 7" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+            RSS
+          </button>
+          <div class="jobs-rss-menu" id="jobs-rss-menu" role="menu" hidden>
+            <p class="jobs-menu-hint">Copy a feed URL into your preferred RSS reader.</p>
+            <div class="jobs-rss-row" role="none">
+              <a role="menuitem" href="{{ base_path }}feed-week.xml">New this week</a>
+              <button type="button" class="jobs-rss-copy" data-copy-feed="{{ base_path }}feed-week.xml" title="Copy feed link" aria-label="Copy New this week feed link">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M5 16V5.75A1.75 1.75 0 0 1 6.75 4H16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <div class="jobs-rss-row" role="none">
+              <a role="menuitem" href="{{ base_path }}feed-all.xml">All open jobs</a>
+              <button type="button" class="jobs-rss-copy" data-copy-feed="{{ base_path }}feed-all.xml" title="Copy feed link" aria-label="Copy all open jobs feed link">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="8" y="8" width="11" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M5 16V5.75A1.75 1.75 0 0 1 6.75 4H16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+            <p class="jobs-menu-hint jobs-rss-copy-note" hidden>Link copied</p>
+          </div>
+        </div>
+        <button type="button" class="text-action" id="export-csv-btn" title="Download currently shown jobs as CSV" aria-label="Download currently shown jobs as CSV">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M12 3v12M8 11l4 4 4-4M5 21h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          CSV
+        </button>
+      </div>
+    </div>
+    <div class="shortlist-banner" id="shortlist-banner" hidden>
+      <span>Shortlist · <span id="shortlist-banner-count">0 jobs</span></span>
+      <button type="button" class="text-action" id="shortlist-banner-back">Back to results</button>
+    </div>
+    <div class="shortlist-banner shared-shortlist-banner" id="shared-shortlist-banner" hidden>
+      <div class="shared-shortlist-banner-text">
+        <span>Shared shortlist · <span id="shared-shortlist-banner-count">0 jobs</span></span>
+        <p class="jobs-menu-hint shared-shortlist-missing" id="shared-shortlist-missing" hidden></p>
+        <p class="jobs-menu-hint" id="shared-shortlist-merge-note" hidden></p>
+      </div>
+      <div class="shared-shortlist-banner-actions">
+        <button type="button" class="text-action" id="shared-shortlist-add-all">Add all to shortlist</button>
+        <button type="button" class="text-action" id="shared-shortlist-export-csv">Export shared CSV</button>
+        <button type="button" class="text-action" id="shared-shortlist-export-ics">Export shared deadlines</button>
+        <button type="button" class="text-action" id="shared-shortlist-back">Back to results</button>
+      </div>
+    </div>
+    <div class="jobs-list" id="jobs-list">
+      <p class="empty-state" id="jobs-placeholder">Loading jobs…</p>
+    </div>
+  </div>
+
+  <aside class="map-panel map-panel-sticky" id="map-panel">
+    <div class="map-panel-header">
+      <div class="map-panel-title-row">
+        <p class="map-footnote" id="map-footnote">Loading map…</p>
+        <div class="map-header-actions" id="map-header-actions"></div>
+      </div>
+      <p class="map-footnote-detail" id="map-footnote-detail" hidden></p>
+    </div>
+    <div id="job-map" class="job-map job-map-index" role="region" aria-label="Job locations map"></div>
+    <div class="map-mobile-preview" id="map-mobile-preview" hidden></div>
+  </aside>
+</section>
+
+<dialog class="filters-sheet" id="filters-sheet" aria-label="Filters">
+  <div class="filters-sheet-header">
+    <h2>Filters</h2>
+    <button type="button" class="sheet-close" id="filters-sheet-close" aria-label="Close filters">×</button>
+  </div>
+  <div class="filters-sheet-body" id="filters-sheet-body">
+    <p class="filters-sheet-hint">Advanced filters open here on smaller screens.</p>
+  </div>
+  <div class="filters-sheet-footer">
+    <button type="button" class="control-btn control-btn-ghost" id="filters-sheet-reset">Reset</button>
+    <button type="button" class="control-btn control-btn-primary" id="filters-sheet-apply">Show jobs</button>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.JobBoardsPage = "index";
+  window.JobBoardsHasPreview = false;
+  window.JobBoardsInitialFilters = [];
+</script>
+<script src="{{ base_path }}static/js/date-range.js?v=nhm2"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+<script src="{{ base_path }}static/js/job-map.js?v=nhm12"></script>
+<script src="{{ base_path }}static/js/search-suggest.js?v=nhm15"></script>
+{% endblock %}

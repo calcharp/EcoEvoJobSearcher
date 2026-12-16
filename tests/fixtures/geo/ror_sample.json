@@ -1,0 +1,238 @@
+[
+  {
+    "ror_id": "00sn48d94",
+    "canonical_name": "University of Würzburg",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "University of Würzburg", "type": "ror_display", "lang": "en"},
+      {"value": "Julius-Maximilians-Universität Würzburg", "type": "label", "lang": "de"},
+      {"value": "Julius Maximilian University of Würzburg", "type": "alias", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 2805615,
+        "city": "Würzburg",
+        "admin1": "Bavaria",
+        "country_code": "de",
+        "latitude": 49.7939,
+        "longitude": 9.9512
+      }
+    ]
+  },
+  {
+    "ror_id": "00f2yqf10",
+    "canonical_name": "GEOMAR Helmholtz Centre for Ocean Research Kiel",
+    "organization_type": "facility",
+    "status": "active",
+    "names": [
+      {"value": "GEOMAR Helmholtz Centre for Ocean Research Kiel", "type": "ror_display", "lang": "en"},
+      {"value": "GEOMAR", "type": "acronym", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 2891122,
+        "city": "Kiel",
+        "admin1": "Schleswig-Holstein",
+        "country_code": "de",
+        "latitude": 54.328,
+        "longitude": 10.152
+      }
+    ]
+  },
+  {
+    "ror_id": "05dxps055",
+    "canonical_name": "Senckenberg Society for Nature Research",
+    "organization_type": "nonprofit",
+    "status": "active",
+    "names": [
+      {"value": "Senckenberg Society for Nature Research", "type": "ror_display", "lang": "en"},
+      {"value": "Senckenberg", "type": "alias", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 2925533,
+        "city": "Frankfurt am Main",
+        "admin1": "Hesse",
+        "country_code": "de",
+        "latitude": 50.117,
+        "longitude": 8.652
+      }
+    ]
+  },
+  {
+    "ror_id": "05bnh6r87",
+    "canonical_name": "Cornell University",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "Cornell University", "type": "ror_display", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 5122339,
+        "city": "Ithaca",
+        "admin1": "New York",
+        "country_code": "us",
+        "latitude": 42.4534,
+        "longitude": -76.4735
+      }
+    ]
+  },
+  {
+    "ror_id": "01wspgy28",
+    "canonical_name": "Rensselaer Polytechnic Institute",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "Rensselaer Polytechnic Institute", "type": "ror_display", "lang": "en"},
+      {"value": "RPI", "type": "acronym", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 5140405,
+        "city": "Troy",
+        "admin1": "New York",
+        "country_code": "us",
+        "latitude": 42.7302,
+        "longitude": -73.6784
+      }
+    ]
+  },
+  {
+    "ror_id": "046rm7j60",
+    "canonical_name": "University of California, Los Angeles",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "University of California, Los Angeles", "type": "ror_display", "lang": "en"},
+      {"value": "UCLA", "type": "acronym", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 5368361,
+        "city": "Los Angeles",
+        "admin1": "California",
+        "country_code": "us",
+        "latitude": 34.0689,
+        "longitude": -118.4452
+      }
+    ]
+  },
+  {
+    "ror_id": "007tzaq10",
+    "canonical_name": "University of San Francisco",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "University of San Francisco", "type": "ror_display", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 5391959,
+        "city": "San Francisco",
+        "admin1": "California",
+        "country_code": "us",
+        "latitude": 37.779,
+        "longitude": -122.451
+      }
+    ]
+  },
+  {
+    "ror_id": "02z31g829",
+    "canonical_name": "Lund University",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "Lund University", "type": "ror_display", "lang": "en"},
+      {"value": "Lunds universitet", "type": "label", "lang": "sv"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 2693678,
+        "city": "Lund",
+        "admin1": "Skåne",
+        "country_code": "se",
+        "latitude": 55.7058,
+        "longitude": 13.1932
+      }
+    ]
+  },
+  {
+    "ror_id": "00jjxh885",
+    "canonical_name": "Columbia University",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "Columbia University", "type": "ror_display", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 5128581,
+        "city": "New York",
+        "admin1": "New York",
+        "country_code": "us",
+        "latitude": 40.8075,
+        "longitude": -73.9626
+      }
+    ]
+  },
+  {
+    "ror_id": "013meh722",
+    "canonical_name": "University of Cambridge",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "University of Cambridge", "type": "ror_display", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 2653941,
+        "city": "Cambridge",
+        "admin1": "England",
+        "country_code": "gb",
+        "latitude": 52.2053,
+        "longitude": 0.1218
+      }
+    ]
+  },
+  {
+    "ror_id": "042nb2s44",
+    "canonical_name": "Massachusetts Institute of Technology",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "Massachusetts Institute of Technology", "type": "ror_display", "lang": "en"},
+      {"value": "MIT", "type": "acronym", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 4931972,
+        "city": "Cambridge",
+        "admin1": "Massachusetts",
+        "country_code": "us",
+        "latitude": 42.3601,
+        "longitude": -71.0942
+      }
+    ]
+  },
+  {
+    "ror_id": "036jqmy94",
+    "canonical_name": "University of Iowa",
+    "organization_type": "education",
+    "status": "active",
+    "names": [
+      {"value": "University of Iowa", "type": "ror_display", "lang": "en"}
+    ],
+    "locations": [
+      {
+        "geonames_id": 4862034,
+        "city": "Iowa City",
+        "admin1": "Iowa",
+        "country_code": "us",
+        "latitude": 41.6611,
+        "longitude": -91.5302
+      }
+    ]
+  }
+]

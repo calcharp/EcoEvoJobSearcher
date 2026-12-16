@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Job detail — Eco &amp; Evo Jobs{% endblock %}
+{% block body_class %}page-job{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" crossorigin="">
+{% endblock %}
+{% block content %}
+<nav class="breadcrumb">
+  <a href="{{ base_path }}index.html" id="back-to-results">← Back to results</a>
+</nav>
+<article class="job-detail" id="job-detail-root">
+  <p class="empty-state">Loading job…</p>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.JobBoardsPage = "detail";
+</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" crossorigin=""></script>
+<script src="{{ base_path }}static/js/job-map.js?v=nhm11"></script>
+<script src="{{ base_path }}static/js/job-detail-static.js?v=nhm14"></script>
+{% endblock %}

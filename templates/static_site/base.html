@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="jobboards-base" content="{{ base_path }}">
+  <link rel="icon" href="{{ base_path }}static/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="icon" href="{{ base_path }}static/img/favicon-16.png" sizes="16x16" type="image/png">
+  <link rel="icon" href="{{ base_path }}static/img/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="{{ base_path }}static/img/apple-touch-icon.png">
+  <link rel="manifest" href="{{ base_path }}site.webmanifest">
+  <meta name="theme-color" content="#1B1B1C">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="EcoEvo Jobs">
+  <title>{% block title %}Eco &amp; Evo Jobs{% endblock %}</title>
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("jobboards-theme");
+        if (t === "light") document.documentElement.setAttribute("data-theme", "light");
+        else document.documentElement.setAttribute("data-theme", "dark");
+      } catch (_) {
+        document.documentElement.setAttribute("data-theme", "dark");
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ base_path }}static/css/fonts.css?v=nhm2">
+  <link rel="stylesheet" href="{{ base_path }}static/css/style.css?v=nhm16">
+  {% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <div class="app-shell">
+    <header class="site-header">
+      <a class="brand" href="{{ base_path }}index.html">
+        <span class="brand-icon" aria-hidden="true">
+<svg class="brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none" width="36" height="36" aria-hidden="true">
+<g class="logo-frame" fill="currentColor">
+<rect x="2" y="38" width="6" height="8"/>
+<rect x="2" y="34" width="7" height="4"/>
+<rect x="2" y="46" width="7" height="4"/>
+<rect x="3" y="33" width="6" height="1"/>
+<rect x="3" y="50" width="6" height="1"/>
+<rect x="3" y="30" width="7" height="3"/>
+<rect x="3" y="51" width="7" height="3"/>
+<rect x="4" y="28" width="7" height="2"/>
+<rect x="4" y="54" width="7" height="2"/>
+<rect x="4" y="27" width="8" height="1"/>
+<rect x="4" y="56" width="8" height="1"/>
+<rect x="5" y="26" width="7" height="1"/>
+<rect x="5" y="57" width="7" height="1"/>
+<rect x="5" y="25" width="8" height="1"/>
+<rect x="5" y="58" width="8" height="1"/>
+<rect x="6" y="24" width="7" height="1"/>
+<rect x="6" y="59" width="7" height="1"/>
+<rect x="6" y="23" width="8" height="1"/>
+<rect x="6" y="60" width="8" height="1"/>
+<rect x="7" y="22" width="7" height="1"/>
+<rect x="7" y="61" width="7" height="1"/>
+<rect x="7" y="21" width="8" height="1"/>
+<rect x="7" y="62" width="8" height="1"/>
+<rect x="8" y="20" width="8" height="1"/>
+<rect x="8" y="63" width="8" height="1"/>
+<rect x="9" y="19" width="8" height="1"/>
+<rect x="9" y="64" width="8" height="1"/>
+<rect x="9" y="18" width="9" height="1"/>
+<rect x="9" y="65" width="9" height="1"/>
+<rect x="10" y="17" width="9" height="1"/>
+<rect x="10" y="66" width="9" height="1"/>
+<rect x="11" y="16" width="9" height="1"/>
+<rect x="11" y="67" width="9" height="1"/>
+<rect x="12" y="15" width="9" height="1"/>
+<rect x="12" y="68" width="9" height="1"/>
+<rect x="13" y="14" width="9" height="1"/>
+<rect x="13" y="69" width="9" height="1"/>
+<rect x="14" y="13" width="10" height="1"/>
+<rect x="14" y="70" width="10" height="1"/>
+<rect x="15" y="12" width="11" height="1"/>
+<rect x="15" y="71" width="11" height="1"/>
+<rect x="16" y="11" width="12" height="1"/>
+<rect x="16" y="72" width="12" height="1"/>
+<rect x="17" y="10" width="13" height="1"/>
+<rect x="17" y="73" width="13" height="1"/>
+<rect x="18" y="9" width="15" height="1"/>
+<rect x="18" y="74" width="15" height="1"/>
+<rect x="20" y="8" width="18" height="1"/>
+<rect x="20" y="75" width="18" height="1"/>
+<rect x="21" y="7" width="42" height="1"/>
+<rect x="21" y="76" width="42" height="1"/>
+<rect x="23" y="6" width="38" height="1"/>
+<rect x="23" y="77" width="38" height="1"/>
+<rect x="25" y="5" width="34" height="1"/>
+<rect x="25" y="78" width="34" height="1"/>
+<rect x="27" y="4" width="30" height="1"/>
+<rect x="27" y="79" width="30" height="1"/>
+<rect x="30" y="3" width="24" height="1"/>
+<rect x="30" y="80" width="24" height="1"/>
+<rect x="34" y="2" width="16" height="1"/>
+<rect x="34" y="81" width="16" height="1"/>
+<rect x="46" y="8" width="18" height="1"/>
+<rect x="46" y="75" width="18" height="1"/>
+<rect x="51" y="9" width="15" height="1"/>
+<rect x="51" y="74" width="32" height="1"/>
+<rect x="54" y="10" width="13" height="1"/>
+<rect x="54" y="73" width="28" height="1"/>
+<rect x="56" y="11" width="12" height="1"/>
+<rect x="56" y="72" width="25" height="1"/>
+<rect x="58" y="12" width="11" height="1"/>
+<rect x="58" y="71" width="22" height="1"/>
+<rect x="60" y="13" width="10" height="1"/>
+<rect x="60" y="70" width="19" height="1"/>
+<rect x="62" y="14" width="9" height="1"/>
+<rect x="62" y="69" width="16" height="1"/>
+<rect x="63" y="15" width="9" height="1"/>
+<rect x="63" y="68" width="14" height="1"/>
+<rect x="64" y="16" width="9" height="1"/>
+<rect x="64" y="67" width="12" height="1"/>
+<rect x="65" y="17" width="9" height="1"/>
+<rect x="65" y="66" width="10" height="1"/>
+<rect x="66" y="18" width="9" height="1"/>
+<rect x="66" y="65" width="9" height="1"/>
+<rect x="67" y="19" width="8" height="1"/>
+<rect x="67" y="64" width="8" height="1"/>
+<rect x="67" y="75" width="17" height="1"/>
+<rect x="68" y="20" width="8" height="1"/>
+<rect x="68" y="63" width="8" height="1"/>
+<rect x="68" y="76" width="17" height="1"/>
+<rect x="69" y="21" width="8" height="1"/>
+<rect x="69" y="62" width="8" height="1"/>
+<rect x="69" y="77" width="17" height="1"/>
+<rect x="70" y="22" width="7" height="1"/>
+<rect x="70" y="61" width="7" height="1"/>
+<rect x="70" y="23" width="8" height="1"/>
+<rect x="70" y="60" width="8" height="1"/>
+<rect x="70" y="78" width="17" height="1"/>
+<rect x="71" y="24" width="7" height="1"/>
+<rect x="71" y="59" width="7" height="1"/>
+<rect x="71" y="25" width="8" height="1"/>
+<rect x="71" y="58" width="8" height="1"/>
+<rect x="71" y="79" width="17" height="1"/>
+<rect x="72" y="26" width="7" height="1"/>
+<rect x="72" y="57" width="7" height="1"/>
+<rect x="72" y="27" width="8" height="1"/>
+<rect x="72" y="56" width="8" height="1"/>
+<rect x="72" y="80" width="17" height="1"/>
+<rect x="73" y="28" width="7" height="2"/>
+<rect x="73" y="54" width="7" height="2"/>
+<rect x="73" y="81" width="17" height="1"/>
+<rect x="74" y="30" width="7" height="3"/>
+<rect x="74" y="51" width="7" height="3"/>
+<rect x="74" y="82" width="17" height="1"/>
+<rect x="75" y="33" width="6" height="1"/>
+<rect x="75" y="50" width="6" height="1"/>
+<rect x="75" y="34" width="7" height="4"/>
+<rect x="75" y="46" width="7" height="4"/>
+<rect x="75" y="83" width="17" height="1"/>
+<rect x="76" y="38" width="6" height="8"/>
+<rect x="76" y="84" width="17" height="1"/>
+<rect x="77" y="85" width="17" height="1"/>
+<rect x="78" y="86" width="17" height="1"/>
+<rect x="79" y="87" width="17" height="1"/>
+<rect x="80" y="88" width="16" height="1"/>
+<rect x="81" y="89" width="16" height="1"/>
+<rect x="82" y="90" width="15" height="1"/>
+<rect x="83" y="91" width="14" height="1"/>
+<rect x="84" y="92" width="13" height="1"/>
+<rect x="85" y="93" width="11" height="1"/>
+<rect x="86" y="94" width="10" height="1"/>
+<rect x="87" y="95" width="8" height="1"/>
+<rect x="89" y="96" width="4" height="1"/>
+</g>
+<g class="logo-motif" fill="currentColor">
+<rect x="13" y="34" width="5" height="1"/>
+<rect x="13" y="35" width="10" height="2"/>
+<rect x="14" y="37" width="8" height="1"/>
+<rect x="16" y="56" width="5" height="1"/>
+<rect x="16" y="55" width="7" height="1"/>
+<rect x="17" y="57" width="2" height="1"/>
+<rect x="17" y="54" width="7" height="1"/>
+<rect x="18" y="38" width="4" height="1"/>
+<rect x="18" y="53" width="8" height="1"/>
+<rect x="19" y="34" width="4" height="1"/>
+<rect x="20" y="52" width="8" height="1"/>
+<rect x="20" y="32" width="9" height="1"/>
+<rect x="20" y="33" width="10" height="1"/>
+<rect x="21" y="20" width="4" height="2"/>
+<rect x="21" y="22" width="5" height="1"/>
+<rect x="21" y="30" width="5" height="1"/>
+<rect x="21" y="31" width="7" height="1"/>
+<rect x="22" y="29" width="4" height="1"/>
+<rect x="22" y="23" width="5" height="1"/>
+<rect x="22" y="28" width="5" height="1"/>
+<rect x="22" y="51" width="7" height="1"/>
+<rect x="23" y="24" width="5" height="1"/>
+<rect x="23" y="27" width="5" height="1"/>
+<rect x="23" y="50" width="7" height="1"/>
+<rect x="24" y="38" width="4" height="2"/>
+<rect x="24" y="44" width="4" height="2"/>
+<rect x="24" y="25" width="5" height="2"/>
+<rect x="24" y="40" width="9" height="1"/>
+<rect x="24" y="41" width="10" height="3"/>
+<rect x="25" y="36" width="4" height="2"/>
+<rect x="25" y="46" width="4" height="2"/>
+<rect x="25" y="34" width="5" height="2"/>
+<rect x="25" y="48" width="5" height="2"/>
+<rect x="29" y="15" width="4" height="2"/>
+<rect x="29" y="67" width="4" height="2"/>
+<rect x="30" y="14" width="2" height="1"/>
+<rect x="30" y="69" width="2" height="1"/>
+<rect x="30" y="17" width="4" height="2"/>
+<rect x="30" y="44" width="4" height="1"/>
+<rect x="30" y="65" width="4" height="2"/>
+<rect x="30" y="19" width="5" height="1"/>
+<rect x="30" y="64" width="5" height="1"/>
+<rect x="31" y="20" width="4" height="2"/>
+<rect x="31" y="45" width="4" height="1"/>
+<rect x="31" y="62" width="4" height="2"/>
+<rect x="31" y="47" width="8" height="1"/>
+<rect x="31" y="46" width="9" height="1"/>
+<rect x="32" y="48" width="6" height="1"/>
+<rect x="32" y="22" width="20" height="2"/>
+<rect x="32" y="60" width="20" height="2"/>
+<rect x="33" y="25" width="4" height="1"/>
+<rect x="33" y="58" width="5" height="1"/>
+<rect x="33" y="49" width="6" height="1"/>
+<rect x="33" y="24" width="18" height="1"/>
+<rect x="33" y="59" width="18" height="1"/>
+<rect x="34" y="50" width="9" height="1"/>
+<rect x="35" y="51" width="9" height="1"/>
+<rect x="36" y="45" width="5" height="1"/>
+<rect x="36" y="52" width="8" height="1"/>
+<rect x="37" y="44" width="5" height="1"/>
+<rect x="38" y="43" width="5" height="1"/>
+<rect x="38" y="21" width="8" height="1"/>
+<rect x="38" y="62" width="8" height="1"/>
+<rect x="39" y="42" width="5" height="1"/>
+<rect x="39" y="53" width="5" height="1"/>
+<rect x="40" y="25" width="4" height="5"/>
+<rect x="40" y="54" width="4" height="5"/>
+<rect x="40" y="30" width="5" height="1"/>
+<rect x="40" y="41" width="5" height="1"/>
+<rect x="40" y="31" width="8" height="1"/>
+<rect x="40" y="32" width="9" height="1"/>
+<rect x="41" y="40" width="5" height="1"/>
+<rect x="41" y="33" width="9" height="1"/>
+<rect x="42" y="39" width="5" height="1"/>
+<rect x="43" y="38" width="5" height="1"/>
+<rect x="44" y="37" width="9" height="1"/>
+<rect x="45" y="34" width="6" height="1"/>
+<rect x="45" y="36" width="8" height="1"/>
+<rect x="46" y="58" width="5" height="1"/>
+<rect x="46" y="35" width="6" height="1"/>
+<rect x="47" y="25" width="4" height="1"/>
+<rect x="49" y="20" width="4" height="2"/>
+<rect x="49" y="38" width="4" height="1"/>
+<rect x="49" y="62" width="4" height="2"/>
+<rect x="49" y="19" width="5" height="1"/>
+<rect x="49" y="64" width="5" height="1"/>
+<rect x="50" y="17" width="4" height="2"/>
+<rect x="50" y="39" width="4" height="1"/>
+<rect x="50" y="65" width="4" height="2"/>
+<rect x="50" y="40" width="10" height="3"/>
+<rect x="51" y="15" width="4" height="2"/>
+<rect x="51" y="67" width="4" height="2"/>
+<rect x="51" y="43" width="9" height="1"/>
+<rect x="52" y="14" width="2" height="1"/>
+<rect x="52" y="69" width="2" height="1"/>
+<rect x="54" y="48" width="4" height="1"/>
+<rect x="54" y="34" width="5" height="2"/>
+<rect x="54" y="49" width="5" height="1"/>
+<rect x="54" y="33" width="7" height="1"/>
+<rect x="54" y="50" width="10" height="1"/>
+<rect x="55" y="36" width="4" height="2"/>
+<rect x="55" y="46" width="4" height="2"/>
+<rect x="55" y="57" width="5" height="2"/>
+<rect x="55" y="32" width="7" height="1"/>
+<rect x="55" y="51" width="9" height="1"/>
+<rect x="56" y="38" width="3" height="1"/>
+<rect x="56" y="39" width="4" height="1"/>
+<rect x="56" y="44" width="4" height="2"/>
+<rect x="56" y="56" width="5" height="1"/>
+<rect x="56" y="59" width="5" height="1"/>
+<rect x="56" y="52" width="7" height="1"/>
+<rect x="56" y="31" width="8" height="1"/>
+<rect x="57" y="55" width="5" height="1"/>
+<rect x="57" y="60" width="5" height="1"/>
+<rect x="58" y="54" width="4" height="1"/>
+<rect x="58" y="53" width="5" height="1"/>
+<rect x="58" y="61" width="5" height="2"/>
+<rect x="58" y="30" width="8" height="1"/>
+<rect x="59" y="63" width="4" height="1"/>
+<rect x="60" y="29" width="7" height="1"/>
+<rect x="61" y="28" width="7" height="1"/>
+<rect x="61" y="47" width="10" height="3"/>
+<rect x="62" y="45" width="4" height="1"/>
+<rect x="62" y="46" width="8" height="1"/>
+<rect x="63" y="27" width="5" height="1"/>
+<rect x="65" y="26" width="2" height="1"/>
+</g></svg>
+        </span>
+        <span class="brand-title">Eco &amp; Evo Jobs</span>
+      </a>
+
+      <nav class="site-nav" aria-label="Main">
+        <a href="{{ base_path }}index.html" class="site-nav-link{% if active_page == 'index' %} is-active{% endif %}">Jobs</a>
+        <a href="{{ base_path }}subjects.html" class="site-nav-link{% if active_page == 'subjects' %} is-active{% endif %}">Subjects</a>
+        <div class="sources-menu" id="sources-menu">
+          <button
+            type="button"
+            class="site-nav-link sources-toggle"
+            id="sources-toggle"
+            aria-expanded="false"
+            aria-haspopup="true"
+            aria-controls="sources-panel"
+          >
+            Sources
+            <span class="sources-health-dot" id="sources-health-dot" hidden aria-hidden="true"></span>
+          </button>
+          <div class="sources-panel" id="sources-panel" role="dialog" aria-label="Data sources" hidden>
+            <p class="sources-panel-title">Data sources</p>
+            <ul class="sources-list" id="sources-list">
+              <li class="sources-row" data-source="ecoevojobs">
+                <a class="sources-name" href="{{ source_urls.ecoevojobs }}" target="_blank" rel="noopener noreferrer">ecoevojobs</a>
+                <span class="sources-count tabular" id="stat-ecoevo">{{ stats.ecoevojobs }}</span>
+                <span class="sources-status" id="status-ecoevo">—</span>
+              </li>
+              <li class="sources-row" data-source="evoldir">
+                <a class="sources-name" href="{{ source_urls.evoldir }}" target="_blank" rel="noopener noreferrer">EvolDir</a>
+                <span class="sources-count tabular" id="stat-evoldir">{{ stats.evoldir }}</span>
+                <span class="sources-status" id="status-evoldir">—</span>
+              </li>
+            </ul>
+            <p class="sources-summary">
+              <span class="tabular" id="stat-total">{{ stats.total }}</span> indexed listings
+              · <span class="tabular" id="stat-deadlines">{{ stats.with_deadline }}</span> with deadlines
+            </p>
+            <p class="sources-warning" id="sources-warning" hidden></p>
+            <p class="sources-updated" id="sources-updated">—</p>
+            <p class="sources-geo-credit">
+              Map places resolved offline with
+              <a href="https://ror.org/" target="_blank" rel="noopener noreferrer">ROR</a>
+              and
+              <a href="https://www.geonames.org/" target="_blank" rel="noopener noreferrer">GeoNames</a>
+              (CC BY 4.0).
+            </p>
+          </div>
+        </div>
+      </nav>
+
+      <div class="header-actions">
+        <span class="last-updated" id="last-updated">—</span>
+        <button
+          type="button"
+          class="theme-toggle"
+          id="theme-toggle"
+          aria-label="Switch theme"
+          title="Theme"
+        >
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.25" fill="none" stroke="currentColor" stroke-width="1.75"/>
+            <path d="M12 2.75v2.1M12 19.15v2.1M4.22 4.22l1.5 1.5M18.28 18.28l1.5 1.5M2.75 12h2.1M19.15 12h2.1M4.22 19.78l1.5-1.5M18.28 5.72l1.5-1.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M20.2 14.1A7.8 7.8 0 0 1 9.9 3.8 6.4 6.4 0 1 0 20.2 14.1Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="mobile-menu-toggle"
+          id="mobile-menu-toggle"
+          aria-expanded="false"
+          aria-controls="mobile-menu"
+          aria-label="Open menu"
+        >
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="mobile-menu" id="mobile-menu" hidden>
+      <nav class="mobile-menu-nav" aria-label="Mobile">
+        <a href="{{ base_path }}index.html" class="mobile-menu-link{% if active_page == 'index' %} is-active{% endif %}">Jobs</a>
+        <a href="{{ base_path }}subjects.html" class="mobile-menu-link{% if active_page == 'subjects' %} is-active{% endif %}">Subjects</a>
+      </nav>
+      <button type="button" class="mobile-menu-sources" id="mobile-sources-btn">
+        Sources
+        <span class="sources-health-dot" id="mobile-sources-health-dot" hidden aria-hidden="true"></span>
+      </button>
+      <div class="mobile-menu-tools">
+        <a class="mobile-menu-link" href="{{ base_path }}feed-week.xml">RSS · New this week</a>
+        <a class="mobile-menu-link" href="{{ base_path }}feed-all.xml">RSS · All open jobs</a>
+        <button type="button" class="mobile-menu-link" id="mobile-shortlist-btn">Shortlist</button>
+        <button type="button" class="mobile-menu-link" id="mobile-export-csv-btn">Export CSV</button>
+      </div>
+      <p class="mobile-menu-updated" id="mobile-last-updated">—</p>
+    </div>
+
+    <p class="static-site-note" id="static-site-note" hidden></p>
+
+    <main class="main-content">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <div class="sheet-backdrop" id="sheet-backdrop" hidden></div>
+
+  <script src="{{ base_path }}static/js/static-boot.js?v=nhm16"></script>
+  <script src="{{ base_path }}static/js/static-query.js?v=nhm16"></script>
+  <script src="{{ base_path }}static/js/filters.js?v=nhm16"></script>
+  <script src="{{ base_path }}static/js/shortlist.js?v=nhm16"></script>
+  <script src="{{ base_path }}static/js/ics.js?v=nhm16"></script>
+  <script src="{{ base_path }}static/js/app.js?v=nhm16"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
