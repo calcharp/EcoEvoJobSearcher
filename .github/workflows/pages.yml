@@ -18,7 +18,8 @@ on:
       - "scripts/publish_static.py"
       - "scripts/ci_restore_release_db.py"
       - ".github/workflows/pages.yml"
-      - "data/geo-overrides.json"
+      # Intentionally omit data/geo-overrides.json and jobboards/geo/**
+      # those must refresh jobs-snapshot via update-jobs.yml first.
   workflow_call:
     inputs:
       reason:

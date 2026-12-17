@@ -26,14 +26,16 @@ from jobboards.geo.overrides import (
     load_overrides,
     overrides_fingerprint,
 )
+from jobboards.geo.fuzzy import fuzzy_winner_margin
 from jobboards.geo.reference import (
     connect_reference,
     default_reference_path,
     lookup_city,
+    lookup_org_by_name_prefix,
     lookup_org_by_normalized_name,
 )
 
-ResolverVersion = "geo-resolver-v2"
+ResolverVersion = "geo-resolver-v3"
 
 
 @dataclass
@@ -196,6 +198,11 @@ def _name_type_is_weak(name_type: Optional[str]) -> bool:
     return "acronym" in t
 
 
+def _name_type_is_display(name_type: Optional[str]) -> bool:
+    t = (name_type or "").lower()
+    return "ror_display" in t or t == "label" or t.startswith("label,") or ",label" in t
+
+
 def _accept_org_name_match(
     query_normalized: str,
     name_type: Optional[str],
@@ -216,6 +223,110 @@ def _accept_org_name_match(
     if matched_normalized and matched_normalized == query_normalized:
         return True
     return False
+
+
+def _prefer_display_ror_groups(
+    by_ror: dict[str, list[sqlite3.Row]],
+) -> dict[str, list[sqlite3.Row]]:
+    """
+    When the same query string hits multiple ROR orgs, prefer display/label rows
+    over alias-only satellites (e.g. Mercer University vs Health Sciences Center).
+    """
+    display = {
+        rid: rs
+        for rid, rs in by_ror.items()
+        if any(_name_type_is_display(r["name_type"]) for r in rs)
+    }
+    if display:
+        return display
+    return by_ror
+
+
+def _apply_org_pick(
+    base: Resolution,
+    rid: str,
+    picked: sqlite3.Row,
+    *,
+    method: str,
+    score: float = 1.0,
+    margin: Optional[float] = None,
+    reason: Optional[str] = None,
+) -> Resolution:
+    base.organization_id = f"ror:{rid}"
+    base.matched_name = picked["canonical_name"]
+    base.matched_city = picked["city"]
+    base.matched_region = picked["admin1"]
+    base.matched_country = picked["country_code"]
+    base.latitude = float(picked["latitude"])
+    base.longitude = float(picked["longitude"])
+    base.precision = "city"
+    if picked["geonames_id"]:
+        base.geographic_id = f"ror:{rid}:geonames:{picked['geonames_id']}"
+    else:
+        base.geographic_id = f"ror:{rid}"
+    base.resolution_method = method
+    base.resolution_status = "resolved"
+    base.match_score = score
+    if margin is not None:
+        base.candidate_margin = margin
+    if reason:
+        base.diagnostic_reason = reason
+    return base
+
+
+def _unique_admin_campus(
+    rows: list[sqlite3.Row], loc: dict[str, Any]
+) -> Optional[sqlite3.Row]:
+    """Accept a single campus when state/country uniquely pins one coordinate."""
+    with_coords = [r for r in rows if r["latitude"] is not None and r["longitude"] is not None]
+    if not with_coords:
+        return None
+    cc = (loc.get("country_code") or "").lower()
+    admin_hint = loc.get("admin1")
+    filtered = with_coords
+    if cc:
+        filtered = [r for r in filtered if (r["country_code"] or "").lower() == cc]
+    if admin_hint:
+        filtered = [
+            r
+            for r in filtered
+            if admin1_compatible(admin_hint, r["admin1"], cc or None)
+        ]
+    coords = {(float(r["latitude"]), float(r["longitude"])) for r in filtered}
+    if len(coords) == 1 and filtered:
+        return filtered[0]
+    # City-in-name preference among admin-filtered campuses (Purdue West Lafayette)
+    if (admin_hint or cc) and len(coords) > 1:
+        named = [
+            r
+            for r in filtered
+            if r["city"]
+            and normalize_name(r["city"]) in normalize_name(r["canonical_name"] or "")
+        ]
+        named_coords = {(float(r["latitude"]), float(r["longitude"])) for r in named}
+        if len(named_coords) == 1:
+            return named[0]
+        if named:
+            # Prefer the city token that appears earliest in the canonical name
+            # (Cottbus before Senftenberg in "… Cottbus-Senftenberg").
+            def _city_pos(row: sqlite3.Row) -> tuple[int, str]:
+                canon = normalize_name(row["canonical_name"] or "")
+                city_n = normalize_name(row["city"] or "")
+                pos = canon.find(city_n) if city_n else 10_000
+                return (pos if pos >= 0 else 10_000, city_n)
+
+            named_sorted = sorted(named, key=_city_pos)
+            best = named_sorted[0]
+            best_pos, best_city = _city_pos(best)
+            # Require a clear earlier mention vs the next distinct city
+            later = [
+                r
+                for r in named_sorted[1:]
+                if normalize_name(r["city"] or "") != best_city
+            ]
+            if best_city and (not later or _city_pos(later[0])[0] > best_pos):
+                return best
+    return None
 
 
 def resolve_place(
@@ -325,6 +436,7 @@ def resolve_place(
                 by_ror: dict[str, list[sqlite3.Row]] = {}
                 for r in candidates_rows:
                     by_ror.setdefault(r["ror_id"], []).append(r)
+                by_ror = _prefer_display_ror_groups(by_ror)
                 if len(by_ror) > 1:
                     # Try country / admin disambiguation
                     cc = (loc.get("country_code") or "").lower()
@@ -363,6 +475,8 @@ def resolve_place(
                 rows = by_ror[rid]
                 picked = _pick_org_location(rows, loc)
                 if picked is None:
+                    picked = _unique_admin_campus(rows, loc)
+                if picked is None:
                     base.organization_id = f"ror:{rid}"
                     # Distinguish geo filter failure from multi-campus ambiguity
                     if loc.get("admin1") or loc.get("country_code") or loc.get("city"):
@@ -397,23 +511,221 @@ def resolve_place(
                     base.diagnostic_reason = "ROR match conflicts with supplied country/city"
                     return base
 
-                base.organization_id = f"ror:{rid}"
-                base.matched_name = picked["canonical_name"]
-                base.matched_city = picked["city"]
-                base.matched_region = picked["admin1"]
-                base.matched_country = picked["country_code"]
-                base.latitude = float(picked["latitude"])
-                base.longitude = float(picked["longitude"])
-                # ROR coords are typically locality-associated → city precision
-                base.precision = "city"
-                if picked["geonames_id"]:
-                    base.geographic_id = f"ror:{rid}:geonames:{picked['geonames_id']}"
-                else:
-                    base.geographic_id = f"ror:{rid}"
-                base.resolution_method = methods[0] if methods else "ror_exact"
-                base.resolution_status = "resolved"
-                base.match_score = 1.0
-                return base
+                return _apply_org_pick(
+                    base, rid, picked, method=methods[0] if methods else "ror_exact"
+                )
+
+        # Prefix / flagship→campus expansion when exact name missed (Purdue, Valdosta State)
+        if not is_generic_institution(aliased):
+            query_norm = normalize_name(strip_department_prefix(aliased))
+            orig_toks = set(distinctive_tokens(query_norm))
+            for cand in institution_candidates(aliased):
+                cand_norm = normalize_name(cand)
+                if len(cand_norm) < 10:
+                    continue
+                # Never prefix-match on a truncated candidate that dropped campus
+                # tokens (e.g. "University of California" from "... Berkeley").
+                cand_toks = set(distinctive_tokens(cand_norm))
+                if orig_toks and orig_toks - cand_toks:
+                    continue
+                prefix_rows = lookup_org_by_name_prefix(
+                    conn, cand_norm, loc.get("country_code")
+                )
+                if not prefix_rows:
+                    continue
+                # Prefer display/label rows; drop system/medical satellites when possible
+                by_ror: dict[str, list[sqlite3.Row]] = {}
+                for r in prefix_rows:
+                    # Skip weak extensions that are clearly different orgs
+                    nname = r["normalized_name"] or ""
+                    if nname != cand_norm and not nname.startswith(cand_norm + " "):
+                        continue
+                    # Matched name must retain every distinctive token from the job
+                    matched_toks = set(distinctive_tokens(nname)) | set(
+                        distinctive_tokens(normalize_name(r["canonical_name"] or ""))
+                    )
+                    if orig_toks and orig_toks - matched_toks:
+                        continue
+                    by_ror.setdefault(r["ror_id"], []).append(r)
+                by_ror = _prefer_display_ror_groups(by_ror)
+                if not by_ror:
+                    continue
+                # Geo-filter orgs
+                cc = (loc.get("country_code") or "").lower()
+                filtered = by_ror
+                if cc:
+                    filtered = {
+                        rid: rs
+                        for rid, rs in by_ror.items()
+                        if any((x["country_code"] or "").lower() == cc for x in rs)
+                    } or filtered
+                if loc.get("admin1") and filtered:
+                    admin_filtered = {
+                        rid: rs
+                        for rid, rs in filtered.items()
+                        if any(
+                            admin1_compatible(loc.get("admin1"), x["admin1"], cc or None)
+                            for x in rs
+                        )
+                    }
+                    if admin_filtered:
+                        filtered = admin_filtered
+                # Unique org after filters
+                if len(filtered) == 1:
+                    rid = sorted(filtered.keys())[0]
+                    rows = filtered[rid]
+                    picked = _pick_org_location(rows, loc) or _unique_admin_campus(rows, loc)
+                    if picked is not None and (
+                        not (loc.get("admin1") or loc.get("country_code") or loc.get("city"))
+                        or _geo_consistent(picked, loc)
+                    ):
+                        return _apply_org_pick(
+                            base,
+                            rid,
+                            picked,
+                            method="ror_prefix",
+                            score=0.92,
+                            reason=f"Prefix ROR match for '{cand_norm}'",
+                        )
+                elif len(filtered) > 1 and (loc.get("admin1") or loc.get("country_code")):
+                    # Prefer flagship campus: normalized_name == "<query> <city>"
+                    city_suffix_hits: list[tuple[str, sqlite3.Row]] = []
+                    skip_tokens = (
+                        " system",
+                        " global",
+                        " cancer",
+                        " medical",
+                        " community college",
+                        " health sciences",
+                        " institute for",
+                    )
+                    for rid, rs in filtered.items():
+                        for r in rs:
+                            if r["latitude"] is None:
+                                continue
+                            if loc.get("admin1") and not admin1_compatible(
+                                loc.get("admin1"), r["admin1"], loc.get("country_code")
+                            ):
+                                continue
+                            nname = r["normalized_name"] or ""
+                            if any(tok in nname for tok in skip_tokens):
+                                continue
+                            city_n = normalize_name(r["city"] or "")
+                            if not city_n:
+                                continue
+                            if nname == f"{cand_norm} {city_n}" or nname == (
+                                f"{cand_norm} at {city_n}"
+                            ):
+                                city_suffix_hits.append((rid, r))
+                    uniq_suffix = {rid for rid, _ in city_suffix_hits}
+                    if len(uniq_suffix) == 1:
+                        rid, picked = city_suffix_hits[0]
+                        return _apply_org_pick(
+                            base,
+                            rid,
+                            picked,
+                            method="ror_prefix",
+                            score=0.91,
+                            reason=f"Prefix ROR city-suffix campus for '{cand_norm}'",
+                        )
+                    # City-in-name unique campus across orgs (rare)
+                    campus_hits: list[tuple[str, sqlite3.Row]] = []
+                    for rid, rs in filtered.items():
+                        picked = _unique_admin_campus(rs, loc)
+                        if picked is not None:
+                            campus_hits.append((rid, picked))
+                    if len(campus_hits) == 1:
+                        rid, picked = campus_hits[0]
+                        return _apply_org_pick(
+                            base,
+                            rid,
+                            picked,
+                            method="ror_prefix",
+                            score=0.9,
+                            reason=f"Prefix ROR unique campus for '{cand_norm}'",
+                        )
+                # If exact-equal name exists among prefix rows, prefer that ror
+                exact_rids = {
+                    r["ror_id"]
+                    for rows in filtered.values()
+                    for r in rows
+                    if (r["normalized_name"] or "") == cand_norm
+                }
+                if len(exact_rids) == 1:
+                    rid = sorted(exact_rids)[0]
+                    rows = filtered[rid]
+                    picked = _pick_org_location(rows, loc) or _unique_admin_campus(rows, loc)
+                    if picked is not None:
+                        return _apply_org_pick(
+                            base,
+                            rid,
+                            picked,
+                            method="ror_prefix",
+                            score=0.95,
+                            reason=f"Prefix ROR exact-name org for '{cand_norm}'",
+                        )
+                break  # first candidate with any prefix hits is enough signal
+
+        # Conservative fuzzy ROR (and state-scoped unique campus) when exact failed
+        if not is_generic_institution(aliased):
+            query_norm = normalize_name(strip_department_prefix(aliased))
+            # Also try slash-split heads for fuzzy
+            fuzzy_queries = [query_norm]
+            for cand in institution_candidates(aliased):
+                cn = normalize_name(cand)
+                if cn and cn not in fuzzy_queries and len(cn) >= 10:
+                    fuzzy_queries.append(cn)
+            best = None
+            score = 0.0
+            margin = 0.0
+            for fq in fuzzy_queries[:4]:
+                b, s, m = fuzzy_winner_margin(
+                    conn,
+                    fq,
+                    country_code=loc.get("country_code"),
+                    admin1=loc.get("admin1"),
+                )
+                if b and s >= 0.82 and m >= 0.06 and s > score:
+                    best, score, margin = b, s, m
+            # Require strong score and clear margin over runner-up
+            if best and score >= 0.82 and margin >= 0.06:
+                # Gather all location rows for this org to pick campus
+                org_rows = lookup_org_by_normalized_name(
+                    conn,
+                    normalize_name(best["canonical_name"] or ""),
+                    loc.get("country_code"),
+                )
+                # Fallback: use the fuzzy hit itself as the only location row
+                rows_for_pick = org_rows or [best]
+                # Group only this ror
+                rows_for_pick = [r for r in rows_for_pick if r["ror_id"] == best["ror_id"]] or [
+                    best
+                ]
+                picked = _pick_org_location(rows_for_pick, loc)
+                if picked is None:
+                    picked = _unique_admin_campus(rows_for_pick, loc)
+                if picked is not None and (
+                    not (loc.get("admin1") or loc.get("country_code") or loc.get("city"))
+                    or _geo_consistent(picked, loc)
+                ):
+                    return _apply_org_pick(
+                        base,
+                        best["ror_id"],
+                        picked,
+                        method="ror_fuzzy",
+                        score=score,
+                        margin=margin,
+                        reason=f"Fuzzy ROR match (score={score:.2f}, margin={margin:.2f})",
+                    )
+                if best and margin < 0.06:
+                    base.resolution_status = "ambiguous"
+                    base.resolution_method = "ror_fuzzy"
+                    base.diagnostic_reason = (
+                        f"Fuzzy ROR candidates too close (score={score:.2f}, margin={margin:.2f})"
+                    )
+                    # Don't return yet if city fallback may still help
+                    if loc.get("too_coarse") or not loc.get("city"):
+                        return base
 
         # City fallback — only with explicit city, never country/state alone
         if loc.get("too_coarse"):

@@ -19,6 +19,8 @@ from jobboards.geocode import (  # noqa: E402
     geo_stats,
     get_pending_places,
     run_geocode_all,
+    run_geocode_retry_all,
+    run_job_geocode_all,
     validate_snapshot_geography,
 )
 from jobboards.geo.reference import (  # noqa: E402
@@ -38,6 +40,11 @@ def main() -> int:
     parser.add_argument("--skip-scrape", action="store_true")
     parser.add_argument("--skip-geocode", action="store_true")
     parser.add_argument("--geocode-limit", type=int, default=None)
+    parser.add_argument(
+        "--rebuild-geography",
+        action="store_true",
+        help="Force re-resolve previously unresolved / stale places and jobs",
+    )
     parser.add_argument(
         "--allow-missing-reference",
         action="store_true",
@@ -132,8 +139,22 @@ def main() -> int:
         _log(f"Pending places: {pending_n:,} (enumerated in {time.monotonic() - t0:.1f}s)")
         _log("Resolving locations offline…")
         g0 = time.monotonic()
+        if args.rebuild_geography:
+            n = run_geocode_retry_all(max_total=args.geocode_limit)
+            _log(f"Rebuild retry finished: {n} places in {time.monotonic() - g0:.1f}s")
+            g0 = time.monotonic()
         n = run_geocode_all(max_total=args.geocode_limit)
         _log(f"Geocode finished: {n} places in {time.monotonic() - g0:.1f}s — {geo_stats()}")
+        g1 = time.monotonic()
+        # On rebuild, clear job links so EvolDir evidence is reapplied
+        if args.rebuild_geography:
+            with connect() as conn:
+                try:
+                    conn.execute("DELETE FROM job_geo_links")
+                except Exception:
+                    pass
+        nj = run_job_geocode_all(max_total=args.geocode_limit)
+        _log(f"Job-aware geocode finished: {nj} jobs in {time.monotonic() - g1:.1f}s")
         _log("Validating geographic coverage…")
         summary = validate_snapshot_geography()
         cov = summary["coverage"]

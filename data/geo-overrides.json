@@ -11,7 +11,12 @@
     "Ohio State University": "The Ohio State University",
     "Penn State University": "Pennsylvania State University",
     "Penn State Universtiy": "Pennsylvania State University",
-    "Purdue University": "Purdue University",
+    "Purdue University": "Purdue University West Lafayette",
+    "Valdosta State": "Valdosta State University",
+    "American Public University": "American Public University System",
+    "Southern Illinois University": "Southern Illinois University Carbondale",
+    "Brandenburg University of Technology": "Brandenburg University of Technology Cottbus-Senftenberg",
+    "Wheaton College": "Wheaton College Massachusetts",
     "UNC Charlotte": "University of North Carolina at Charlotte",
     "UNC Wilmington": "University of North Carolina Wilmington",
     "UNC CH": "University of North Carolina at Chapel Hill",
@@ -55,6 +60,35 @@
     "Royal Botanic Gardens Kew": "Royal Botanic Gardens, Kew"
   },
   "overrides": [
+    {
+      "id": "ukceh-wallingford",
+      "match": {
+        "institution_normalized": "uk centre for ecology and hydrology",
+        "country_code": "gb"
+      },
+      "organization_id": "ror:00pggkr55",
+      "geographic_id": "ror:00pggkr55:wallingford",
+      "latitude": 51.603,
+      "longitude": -1.110,
+      "precision": "campus",
+      "note": "UKCEH headquarters Wallingford; multi-site org pinned to HQ for country-only jobs.",
+      "source_url": "https://www.ceh.ac.uk/"
+    },
+    {
+      "id": "university-of-arizona-tucson",
+      "match": {
+        "institution_normalized": "university of arizona",
+        "country_code": "us",
+        "admin1_code": "AZ"
+      },
+      "organization_id": "ror:03m2x1q45",
+      "geographic_id": "ror:03m2x1q45:tucson",
+      "latitude": 32.2319,
+      "longitude": -110.9501,
+      "precision": "campus",
+      "note": "Main University of Arizona campus (Tucson). ROR lists Tucson and Phoenix; state-only jobs pin to Tucson.",
+      "source_url": "https://ror.org/03m2x1q45"
+    },
     {
       "id": "lund-university-campus",
       "match": {

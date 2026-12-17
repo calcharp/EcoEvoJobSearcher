@@ -407,6 +407,25 @@ def distinctive_tokens(normalized_name: str) -> list[str]:
     return tokens
 
 
+_INSTITUTIONAL_FORM_SUFFIXES = frozenset(
+    {
+        "university",
+        "college",
+        "institute",
+        "institution",
+        "school",
+        "laboratory",
+        "lab",
+        "academy",
+        "conservatory",
+        "polytechnic",
+        "universitat",
+        "universidad",
+        "universite",
+    }
+)
+
+
 def is_generic_institution(institution: str) -> bool:
     norm = normalize_name(institution)
     if not norm:
@@ -414,6 +433,12 @@ def is_generic_institution(institution: str) -> bool:
     # Single ultra-short token or only generics
     toks = distinctive_tokens(norm)
     if len(toks) == 0:
+        # "Centre College" / similar: institutional form whose only content words are
+        # also generic tokens alone (centre/center). Still treat as a real name so
+        # exact ROR matching can run.
+        words = [w for w in norm.split() if w not in {"the", "of", "and", "for", "at"}]
+        if len(words) >= 2 and words[-1] in _INSTITUTIONAL_FORM_SUFFIXES:
+            return False
         return True
     # Bare acronyms of length <= 3 without further context are too weak alone
     if len(norm.split()) == 1 and len(norm) <= 3 and norm.isalpha():
@@ -512,6 +537,14 @@ def institution_candidates(institution: str) -> list[str]:
     add(stripped)
     for v in _expand_institution_variants(stripped or raw):
         add(v)
+
+    # Split joint employers / paired orgs: "Auburn University / USFWS"
+    for piece in re.split(r"\s*(?:/|;|&|\band\b)\s*", stripped or raw, flags=re.I):
+        piece = piece.strip(" -\t")
+        if len(normalize_name(piece)) >= 8:
+            add(piece)
+            for v in _expand_institution_variants(piece):
+                add(v)
 
     m = re.match(r"^(University of [^,/]+)", raw, re.I)
     if m:

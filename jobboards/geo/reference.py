@@ -599,7 +599,8 @@ def lookup_org_by_normalized_name(
         rows = conn.execute(
             """
             SELECT DISTINCT o.ror_id, o.canonical_name, o.status, n.name_type,
-                   l.city, l.admin1, l.country_code, l.latitude, l.longitude, l.geonames_id
+                   n.normalized_name, l.city, l.admin1, l.country_code, l.latitude,
+                   l.longitude, l.geonames_id
             FROM organization_names n
             JOIN organizations o ON o.ror_id = n.ror_id
             LEFT JOIN organization_locations l ON l.ror_id = o.ror_id
@@ -613,7 +614,8 @@ def lookup_org_by_normalized_name(
         rows = conn.execute(
             """
             SELECT DISTINCT o.ror_id, o.canonical_name, o.status, n.name_type,
-                   l.city, l.admin1, l.country_code, l.latitude, l.longitude, l.geonames_id
+                   n.normalized_name, l.city, l.admin1, l.country_code, l.latitude,
+                   l.longitude, l.geonames_id
             FROM organization_names n
             JOIN organizations o ON o.ror_id = n.ror_id
             LEFT JOIN organization_locations l ON l.ror_id = o.ror_id
@@ -621,6 +623,58 @@ def lookup_org_by_normalized_name(
               AND COALESCE(o.status, 'active') NOT IN ('withdrawn')
             """,
             (normalized,),
+        ).fetchall()
+    return list(rows)
+
+
+def lookup_org_by_name_prefix(
+    conn: sqlite3.Connection,
+    normalized: str,
+    country_code: Optional[str] = None,
+    *,
+    limit: int = 40,
+) -> list[sqlite3.Row]:
+    """
+    Find organizations whose normalized name equals or extends ``normalized``.
+
+    Uses GLOB ``normalized *`` so SQLite can leverage the name index. Intended for
+    flagship→campus cases (e.g. ``purdue university`` → ``… west lafayette``).
+    """
+    if not normalized or len(normalized) < 10:
+        return []
+    glob = f"{normalized} *"
+    if country_code:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT o.ror_id, o.canonical_name, o.status, n.name_type,
+                   n.normalized_name, l.city, l.admin1, l.country_code, l.latitude,
+                   l.longitude, l.geonames_id
+            FROM organization_names n
+            JOIN organizations o ON o.ror_id = n.ror_id
+            LEFT JOIN organization_locations l ON l.ror_id = o.ror_id
+            WHERE (n.normalized_name = ? OR n.normalized_name GLOB ?)
+              AND (l.country_code IS NULL OR l.country_code = ?)
+              AND COALESCE(o.status, 'active') NOT IN ('withdrawn')
+              AND (n.name_type IS NULL OR n.name_type NOT LIKE '%acronym%')
+            LIMIT ?
+            """,
+            (normalized, glob, country_code.lower(), limit),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT o.ror_id, o.canonical_name, o.status, n.name_type,
+                   n.normalized_name, l.city, l.admin1, l.country_code, l.latitude,
+                   l.longitude, l.geonames_id
+            FROM organization_names n
+            JOIN organizations o ON o.ror_id = n.ror_id
+            LEFT JOIN organization_locations l ON l.ror_id = o.ror_id
+            WHERE (n.normalized_name = ? OR n.normalized_name GLOB ?)
+              AND COALESCE(o.status, 'active') NOT IN ('withdrawn')
+              AND (n.name_type IS NULL OR n.name_type NOT LIKE '%acronym%')
+            LIMIT ?
+            """,
+            (normalized, glob, limit),
         ).fetchall()
     return list(rows)
 

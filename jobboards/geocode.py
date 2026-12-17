@@ -127,17 +127,14 @@ def get_pending_places(limit: int | None = None) -> list[tuple[str, str, str]]:
         key = resolution_input_key(inst, loc)
         existing = get_resolution(key)
         if existing and existing.get("latitude") is not None:
-            # Revisit automated successes when resolver version changes
-            if (
-                existing.get("manually_verified")
-                or existing.get("resolver_version") == ResolverVersion
-            ):
-                continue
+            # Keep successful pins; full success revalidation is --rebuild-geography.
+            continue
         if (
             existing
             and existing.get("resolution_status") in _TERMINAL_STATUSES
             and existing.get("resolver_version") == ResolverVersion
         ):
+            # Unchanged terminal failure under current rules — skip until rebuild.
             continue
         out.append((place_key(inst, loc), inst, loc))
         if limit is not None and len(out) >= limit:

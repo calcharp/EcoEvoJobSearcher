@@ -7,13 +7,22 @@ on:
         description: "Skip scraping; resolve geography on existing jobs.db only"
         type: boolean
         default: false
+      rebuild_geography:
+        description: "Force re-resolve unresolved/stale geography (and job-aware EvolDir)"
+        type: boolean
+        default: false
   schedule:
     - cron: "0 */4 * * *"
-  # Scraper code changes only — geography fixes should use workflow_dispatch
-  # (optionally with skip_scrape=true) so CI is not trapped in a long scrape.
+  # Scrape path changes → full scrape. Geo/overrides → skip scrape, rebuild pins.
   push:
     paths:
       - "jobboards/scrape/**"
+      - "jobboards/geo/**"
+      - "jobboards/geocode.py"
+      - "data/geo-overrides.json"
+      - "scripts/update_jobs.py"
+      - "scripts/geocode.py"
+      - ".github/workflows/update-jobs.yml"
 
 permissions:
   contents: write
@@ -108,15 +117,42 @@ jobs:
           JOBBOARDS_MIN_ORGS: "1000"
           PYTHONUNBUFFERED: "1"
         run: |
+          set -e
           SKIP_SCRAPE_FLAG=""
+          REBUILD_FLAG=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.skip_scrape }}" = "true" ]; then
             SKIP_SCRAPE_FLAG="--skip-scrape"
             if [ ! -f "$HOME/.local/share/JobBoards/jobs.db" ]; then
               echo "::error::skip_scrape requires an existing jobs.db (jobs-snapshot-latest or cache)"
               exit 1
             fi
+          elif [ "${{ github.event_name }}" = "push" ]; then
+            BEFORE="${{ github.event.before }}"
+            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ]; then
+              CHANGED=$(git diff --name-only "$BEFORE" "${{ github.sha }}" || true)
+            else
+              CHANGED=$(git show --name-only --pretty='' "${{ github.sha }}" || true)
+            fi
+            echo "Changed files:"
+            echo "$CHANGED"
+            if echo "$CHANGED" | grep -q '^jobboards/scrape/'; then
+              echo "Scrape paths changed — running full scrape"
+            else
+              echo "Geo-only / non-scrape push — skipping scrape"
+              SKIP_SCRAPE_FLAG="--skip-scrape"
+              if [ ! -f "$HOME/.local/share/JobBoards/jobs.db" ]; then
+                echo "::error::geo-only push requires an existing jobs.db (jobs-snapshot-latest or cache)"
+                exit 1
+              fi
+            fi
+            if echo "$CHANGED" | grep -Eq '^(jobboards/geo/|jobboards/geocode\.py|data/geo-overrides\.json)'; then
+              REBUILD_FLAG="--rebuild-geography"
+            fi
           fi
-          python -u scripts/update_jobs.py $SKIP_SCRAPE_FLAG --min-organizations 1000
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.rebuild_geography }}" = "true" ]; then
+            REBUILD_FLAG="--rebuild-geography"
+          fi
+          python -u scripts/update_jobs.py $SKIP_SCRAPE_FLAG $REBUILD_FLAG --min-organizations 1000
 
       - name: Package jobs snapshot
         run: |
