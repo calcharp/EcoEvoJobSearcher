@@ -673,24 +673,110 @@
         L.DomEvent.disableClickPropagation(div);
         L.DomEvent.disableScrollPropagation(div);
         const fullscreenBtn = div.querySelector('[data-action="fullscreen"]');
+
+        function fsElement() {
+          return document.fullscreenElement || document.webkitFullscreenElement || null;
+        }
+
+        function preferCssFullscreen() {
+          // iOS / many mobile browsers only fullscreen <video>, not arbitrary elements.
+          const narrow =
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(max-width: 767px)").matches;
+          const canNative = !!(
+            fullscreenTarget.requestFullscreen ||
+            fullscreenTarget.webkitRequestFullscreen ||
+            fullscreenTarget.webkitRequestFullScreen
+          );
+          return narrow || !canNative;
+        }
+
+        function isFsActive() {
+          return fsElement() === fullscreenTarget || fullscreenTarget.classList.contains("is-map-fullscreen");
+        }
+
+        function enterCssFs() {
+          fullscreenTarget.classList.add("is-map-fullscreen");
+          document.body.classList.add("map-is-fullscreen");
+        }
+
+        function exitCssFs() {
+          fullscreenTarget.classList.remove("is-map-fullscreen");
+          document.body.classList.remove("map-is-fullscreen");
+        }
+
+        function enterNativeFs() {
+          if (fullscreenTarget.requestFullscreen) return fullscreenTarget.requestFullscreen();
+          if (fullscreenTarget.webkitRequestFullscreen) {
+            return fullscreenTarget.webkitRequestFullscreen();
+          }
+          if (fullscreenTarget.webkitRequestFullScreen) {
+            return fullscreenTarget.webkitRequestFullScreen();
+          }
+          return Promise.reject(new Error("fullscreen unsupported"));
+        }
+
+        function exitNativeFs() {
+          if (document.exitFullscreen) return document.exitFullscreen();
+          if (document.webkitExitFullscreen) return document.webkitExitFullscreen();
+          return Promise.resolve();
+        }
+
+        function refreshMapSize() {
+          map.invalidateSize({ pan: false });
+          setTimeout(() => map.invalidateSize({ pan: false }), 80);
+          setTimeout(() => map.invalidateSize({ pan: false }), 220);
+        }
+
         const syncFullscreen = () => {
-          const active = document.fullscreenElement === fullscreenTarget;
+          // If the browser dropped native FS, clear any leftover CSS class mismatch.
+          if (fsElement() && fsElement() !== fullscreenTarget) exitCssFs();
+          const active = isFsActive();
           fullscreenBtn.classList.toggle("is-active", active);
           fullscreenBtn.title = active ? "Exit fullscreen" : "Toggle fullscreen map";
           fullscreenBtn.setAttribute(
             "aria-label",
             active ? "Exit fullscreen map" : "Toggle fullscreen map"
           );
-          setTimeout(() => map.invalidateSize(), 120);
+          refreshMapSize();
         };
+
         fullscreenBtn.addEventListener("click", () => {
-          if (document.fullscreenElement === fullscreenTarget) {
-            document.exitFullscreen?.();
-          } else {
-            fullscreenTarget.requestFullscreen?.();
+          if (isFsActive()) {
+            if (fsElement() === fullscreenTarget) {
+              Promise.resolve(exitNativeFs()).catch(() => {}).finally(() => {
+                exitCssFs();
+                syncFullscreen();
+              });
+            } else {
+              exitCssFs();
+              syncFullscreen();
+            }
+            return;
           }
+
+          if (preferCssFullscreen()) {
+            enterCssFs();
+            syncFullscreen();
+            return;
+          }
+
+          Promise.resolve(enterNativeFs())
+            .then(() => syncFullscreen())
+            .catch(() => {
+              enterCssFs();
+              syncFullscreen();
+            });
         });
+
         document.addEventListener("fullscreenchange", syncFullscreen);
+        document.addEventListener("webkitfullscreenchange", syncFullscreen);
+        document.addEventListener("keydown", (e) => {
+          if (e.key !== "Escape") return;
+          if (!fullscreenTarget.classList.contains("is-map-fullscreen")) return;
+          exitCssFs();
+          syncFullscreen();
+        });
         return div;
       };
       fullscreenCtrl.addTo(map);
