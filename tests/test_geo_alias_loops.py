@@ -65,7 +65,7 @@ def test_lundu_stores_under_original_key_and_leaves_no_pending(jobs_db):
     _db, ref = jobs_db
     _insert_job("LundU", "Sweden")
     key = resolution_input_key("LundU", "Sweden")
-    assert key == "v1:lundu|se"
+    assert key == "v2:lundu|se"
 
     pending = get_pending_places()
     assert any(p[1] == "LundU" for p in pending)

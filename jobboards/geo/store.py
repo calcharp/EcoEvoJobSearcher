@@ -108,6 +108,21 @@ def get_job_geo(institution: str, location: Optional[str] = None) -> Optional[di
     key = resolution_input_key(institution or "", location)
     row = get_resolution(key)
     if not row or row.get("latitude") is None or row.get("longitude") is None:
+        # Fallback: try legacy v1 keys during migration
+        if not key.startswith("v1:"):
+            from jobboards.geo.normalize import normalize_name, parse_location, strip_department_prefix
+
+            inst = normalize_name(strip_department_prefix(institution or ""))
+            loc = parse_location(location)
+            loc_bits = [
+                normalize_name(loc["city"] or ""),
+                normalize_name(loc["admin1"] or ""),
+                (loc["country_code"] or ""),
+                "remote" if loc["is_remote"] else "",
+            ]
+            legacy = f"v1:{'|'.join([inst, *[b for b in loc_bits if b]])}"
+            row = get_resolution(legacy)
+    if not row or row.get("latitude") is None or row.get("longitude") is None:
         return None
     return {
         "lat": row["latitude"],
@@ -119,6 +134,131 @@ def get_job_geo(institution: str, location: Optional[str] = None) -> Optional[di
         "resolution_method": row.get("resolution_method"),
         "resolution_status": row.get("resolution_status"),
     }
+
+
+class GeoPublishSnapshot:
+    """Read-only in-memory geographic snapshot for one static publish pass."""
+
+    def __init__(self) -> None:
+        self.by_resolution_key: dict[str, dict[str, Any]] = {}
+        self.job_links: dict[str, str] = {}  # job_id -> resolution_key
+        self.place_links: dict[tuple[str, str], str] = {}  # (inst, loc) -> resolution_key
+        self._status_cache: dict[str, str] = {}
+        self._geo_cache: dict[str, Optional[dict[str, Any]]] = {}
+
+    @classmethod
+    def load(cls) -> "GeoPublishSnapshot":
+        snap = cls()
+        with connect() as conn:
+            init_resolution_schema(conn)
+            # job links optional during migration
+            try:
+                for row in conn.execute(
+                    "SELECT job_id, resolution_key FROM job_geo_links WHERE resolution_key IS NOT NULL"
+                ):
+                    snap.job_links[row["job_id"]] = row["resolution_key"]
+            except Exception:
+                pass
+            for row in conn.execute("SELECT place_key, institution, location, resolution_key FROM geo_place_links"):
+                snap.place_links[(row["institution"] or "", row["location"] or "")] = row[
+                    "resolution_key"
+                ]
+            for row in conn.execute("SELECT * FROM geo_resolutions"):
+                snap.by_resolution_key[row["resolution_key"]] = dict(row)
+        return snap
+
+    def _geo_from_row(self, row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+        if not row or row.get("latitude") is None or row.get("longitude") is None:
+            return None
+        return {
+            "lat": row["latitude"],
+            "lon": row["longitude"],
+            "geo_precision": row.get("precision") or "city",
+            "display_name": row.get("matched_name") or row.get("matched_city"),
+            "organization_id": row.get("organization_id"),
+            "geographic_id": row.get("geographic_id"),
+            "resolution_method": row.get("resolution_method"),
+            "resolution_status": row.get("resolution_status"),
+        }
+
+    def geo_for_job(self, job: dict[str, Any]) -> Optional[dict[str, Any]]:
+        jid = job.get("id") or ""
+        if jid in self._geo_cache:
+            return self._geo_cache[jid]
+        row = None
+        rk = self.job_links.get(jid)
+        if rk:
+            row = self.by_resolution_key.get(rk)
+        if not row:
+            inst = job.get("institution") or ""
+            loc = job.get("location") or ""
+            rk = self.place_links.get((inst, loc))
+            if rk:
+                row = self.by_resolution_key.get(rk)
+            if not row:
+                key = resolution_input_key(inst, loc or None)
+                row = self.by_resolution_key.get(key)
+        geo = self._geo_from_row(row)
+        self._geo_cache[jid] = geo
+        return geo
+
+    def map_status_for_job(self, job: dict[str, Any]) -> str:
+        jid = job.get("id") or ""
+        if jid in self._status_cache:
+            return self._status_cache[jid]
+        inst = (job.get("institution") or "").strip()
+        if not inst:
+            status = "no_institution"
+        elif self.geo_for_job(job):
+            status = "mapped"
+        else:
+            rk = self.job_links.get(jid) or self.place_links.get(
+                (job.get("institution") or "", job.get("location") or "")
+            )
+            row = self.by_resolution_key.get(rk) if rk else None
+            if not row:
+                key = resolution_input_key(job.get("institution") or "", job.get("location"))
+                row = self.by_resolution_key.get(key)
+            status = "unresolved" if row else "pending"
+        self._status_cache[jid] = status
+        return status
+
+    def coverage_summary(self, jobs: list[dict[str, Any]]) -> dict[str, int]:
+        total = 0
+        on_map = 0
+        unresolved = 0
+        pending = 0
+        campus = 0
+        city = 0
+        for job in jobs:
+            if not (job.get("institution") or "").strip():
+                continue
+            total += 1
+            geo = self.geo_for_job(job)
+            status = self.map_status_for_job(job)
+            if geo:
+                on_map += 1
+                if (geo.get("geo_precision") or "").lower() == "campus":
+                    campus += 1
+                else:
+                    city += 1
+            elif status == "pending":
+                pending += 1
+            else:
+                unresolved += 1
+        return {
+            "jobs_total": total,
+            "jobs_on_map": on_map,
+            "jobs_unmapped": total - on_map,
+            "jobs_unresolved": unresolved,
+            "jobs_pending": pending,
+            "jobs_campus_precision": campus,
+            "jobs_city_precision": city,
+            "places_total": 0,
+            "places_mapped": 0,
+            "places_failed": 0,
+            "places_pending": 0,
+        }
 
 
 def get_geo_for_keys(keys: list[str]) -> dict[str, dict[str, Any]]:

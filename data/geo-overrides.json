@@ -1,10 +1,58 @@
 {
-  "version": 1,
+  "version": 2,
   "aliases": {
     "ColumbiaU": "Columbia University",
     "LundU": "Lund University",
     "UIowa": "University of Iowa",
-    "UCLA": "University of California, Los Angeles"
+    "UCLA": "University of California, Los Angeles",
+    "NC State": "North Carolina State University",
+    "NC State Univ": "North Carolina State University",
+    "NCSU": "North Carolina State University",
+    "Ohio State University": "The Ohio State University",
+    "Penn State University": "Pennsylvania State University",
+    "Penn State Universtiy": "Pennsylvania State University",
+    "Purdue University": "Purdue University",
+    "UNC Charlotte": "University of North Carolina at Charlotte",
+    "UNC Wilmington": "University of North Carolina Wilmington",
+    "UNC CH": "University of North Carolina at Chapel Hill",
+    "CSU Monterey Bay": "California State University, Monterey Bay",
+    "Cal State Monterey Bay": "California State University, Monterey Bay",
+    "Cal Poly San Luis Obispo": "California Polytechnic State University",
+    "Cal Poly - San Luis Obispo": "California Polytechnic State University",
+    "Georgia Tech": "Georgia Institute of Technology",
+    "Tennessee Tech University": "Tennessee Technological University",
+    "Oak Ridge National Lab": "Oak Ridge National Laboratory",
+    "Florida Intl University": "Florida International University",
+    "GW University": "George Washington University",
+    "University of Delware": "University of Delaware",
+    "University of Gerogia": "University of Georgia",
+    "Goethe University of Frankfurt": "Goethe University Frankfurt",
+    "University of Nacional Autonoma De Mexico": "Universidad Nacional Autónoma de México",
+    "UNAM": "Universidad Nacional Autónoma de México",
+    "UMass Amherst": "University of Massachusetts Amherst",
+    "University of Massachusetts Amherst": "University of Massachusetts Amherst",
+    "University of Massachusetts, Amherst": "University of Massachusetts Amherst",
+    "Mac Ewan University": "MacEwan University",
+    "John Hopkins University": "Johns Hopkins University",
+    "St. Louis University": "Saint Louis University",
+    "Washington University in St Louis": "Washington University in St. Louis",
+    "Washington Univ St Louis": "Washington University in St. Louis",
+    "U of Copenhagen": "University of Copenhagen",
+    "NHM Copenhagen": "Natural History Museum of Denmark",
+    "VU Amsterdam": "Vrije Universiteit Amsterdam",
+    "UCollege Dublin": "University College Dublin",
+    "University of College London": "University College London",
+    "GEOMAR": "GEOMAR Helmholtz Centre for Ocean Research Kiel",
+    "Northern Arizona Universtiy": "Northern Arizona University",
+    "Univeristy of British Columbia": "University of British Columbia",
+    "Univeristy of Vienna": "University of Vienna",
+    "University of Tubigen": "University of Tübingen",
+    "University of Tuebingen": "University of Tübingen",
+    "East Carolina U": "East Carolina University",
+    "East Carolina University": "East Carolina University",
+    "William & Mary": "William & Mary",
+    "Kew Royal Botanic Gardens": "Royal Botanic Gardens, Kew",
+    "Royal Botanic Gardens Kew": "Royal Botanic Gardens, Kew"
   },
   "overrides": [
     {
@@ -20,6 +68,50 @@
       "precision": "campus",
       "note": "Verified Lund University main campus area",
       "source_url": "https://ror.org/02z31g829"
+    },
+    {
+      "id": "piedmont-university-georgia",
+      "match": {
+        "institution_normalized": "piedmont university",
+        "country_code": "us",
+        "admin1_code": "GA"
+      },
+      "organization_id": "ror:pending-piedmont-ga",
+      "geographic_id": "geonames:4191252",
+      "latitude": 34.5651,
+      "longitude": -83.5991,
+      "precision": "city",
+      "note": "Piedmont University (Demorest, GA). ROR record incorrectly places Piedmont University in Los Angeles.",
+      "source_url": "https://www.piedmont.edu/"
+    },
+    {
+      "id": "st-thomas-minnesota",
+      "match": {
+        "institution_normalized": "university of st thomas",
+        "country_code": "us",
+        "admin1_code": "MN"
+      },
+      "organization_id": "ror:05vfxvp80",
+      "geographic_id": "ror:05vfxvp80",
+      "latitude": 44.9739,
+      "longitude": -93.1677,
+      "precision": "city",
+      "note": "University of St. Thomas - Minnesota (Saint Paul). Disambiguate from Texas campus.",
+      "source_url": "https://ror.org/05vfxvp80"
+    },
+    {
+      "id": "st-thomas-minnesota-dotted",
+      "match": {
+        "institution_normalized": "university of st thomas minnesota",
+        "country_code": "us"
+      },
+      "organization_id": "ror:05vfxvp80",
+      "geographic_id": "ror:05vfxvp80",
+      "latitude": 44.9739,
+      "longitude": -93.1677,
+      "precision": "city",
+      "note": "University of St. Thomas - Minnesota",
+      "source_url": "https://ror.org/05vfxvp80"
     }
   ],
   "exclusions": [
@@ -36,6 +128,20 @@
         "location_normalized": "remote"
       },
       "reason": "Remote positions must not receive an arbitrary physical pin"
+    },
+    {
+      "id": "bare-u-token",
+      "match": {
+        "institution_normalized": "u"
+      },
+      "reason": "Generic single-letter institution; require job-specific evidence"
+    },
+    {
+      "id": "bare-usa-token",
+      "match": {
+        "institution_normalized": "usa"
+      },
+      "reason": "Country token used as institution; require job-specific evidence"
     }
   ]
 }

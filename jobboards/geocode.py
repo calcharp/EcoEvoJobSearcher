@@ -112,7 +112,11 @@ def get_pending_places(limit: int | None = None) -> list[tuple[str, str, str]]:
 
     Scans every distinct job place (no LIMIT * 20 truncation). A finite
     ``limit`` only caps how many are returned for this call.
+
+    Terminal failures recorded under an older resolver_version are treated as
+    pending again so rule changes take effect.
     """
+    from jobboards.geo.resolve import ResolverVersion
     from jobboards.geo.store import get_resolution
 
     if limit is not None and limit <= 0:
@@ -123,8 +127,17 @@ def get_pending_places(limit: int | None = None) -> list[tuple[str, str, str]]:
         key = resolution_input_key(inst, loc)
         existing = get_resolution(key)
         if existing and existing.get("latitude") is not None:
-            continue
-        if existing and existing.get("resolution_status") in _TERMINAL_STATUSES:
+            # Revisit automated successes when resolver version changes
+            if (
+                existing.get("manually_verified")
+                or existing.get("resolver_version") == ResolverVersion
+            ):
+                continue
+        if (
+            existing
+            and existing.get("resolution_status") in _TERMINAL_STATUSES
+            and existing.get("resolver_version") == ResolverVersion
+        ):
             continue
         out.append((place_key(inst, loc), inst, loc))
         if limit is not None and len(out) >= limit:
@@ -279,6 +292,87 @@ def run_geocode_retry_all(max_total: Optional[int] = None) -> int:
     failed = get_failed_places(limit=max_total)
     summary = _process_place_snapshot(failed, force=True)
     return summary["processed"]
+
+
+def run_job_geocode_all(max_total: Optional[int] = None) -> int:
+    """
+    Job-aware geographic pass (EvolDir evidence + weak institutions).
+
+    Processes each selected job at most once. Safe to run after place geocode.
+    """
+    import time
+
+    from jobboards.db import connect
+    from jobboards.geo.job_resolve import init_job_geo_schema, resolve_job
+    from jobboards.geo.resolve import ResolverVersion
+
+    if max_total is not None and max_total <= 0:
+        return 0
+
+    with connect() as conn:
+        init_job_geo_schema(conn)
+        rows = conn.execute(
+            """
+            SELECT id, source, institution, location, source_slug, description_raw,
+                   title, subject_area, url
+            FROM jobs
+            WHERE source = 'evoldir'
+               OR LOWER(TRIM(COALESCE(institution, ''))) IN ('u', 'usa', 'job', 'natural', 'east', 'royal')
+               OR TRIM(COALESCE(institution, '')) = ''
+            ORDER BY posted_at DESC
+            """
+        ).fetchall()
+        jobs = [dict(r) for r in rows]
+
+    # Skip jobs already linked at current resolver version with a successful map
+    pending_jobs: list[dict[str, Any]] = []
+    with connect() as conn:
+        init_job_geo_schema(conn)
+        for job in jobs:
+            link = conn.execute(
+                "SELECT resolver_version, resolution_key FROM job_geo_links WHERE job_id = ?",
+                (job["id"],),
+            ).fetchone()
+            if (
+                link
+                and link["resolver_version"] == ResolverVersion
+                and link["resolution_key"]
+            ):
+                res = conn.execute(
+                    "SELECT latitude FROM geo_resolutions WHERE resolution_key = ?",
+                    (link["resolution_key"],),
+                ).fetchone()
+                if res and res["latitude"] is not None:
+                    continue
+                # Keep unresolved at current version only if force-retry desired;
+                # skip to avoid reprocessing unchanged terminal failures every run.
+                continue
+            pending_jobs.append(job)
+            if max_total is not None and len(pending_jobs) >= max_total:
+                break
+
+    total = len(pending_jobs)
+    if not total:
+        print("Job-aware geocode: nothing pending", flush=True)
+        return 0
+    print(f"Job-aware resolving {total:,} jobs ({ResolverVersion})", flush=True)
+    t0 = time.monotonic()
+    resolved = 0
+    for i, job in enumerate(pending_jobs, start=1):
+        result = resolve_job(job, force=False)
+        if result.resolution and result.resolution.ok():
+            resolved += 1
+        if i % 50 == 0 or i == total:
+            print(
+                f"jobs {i:,}/{total:,} — {resolved:,} mapped — {time.monotonic() - t0:.1f}s",
+                flush=True,
+            )
+    print(
+        f"Job-aware geocode done: {resolved:,}/{total:,} newly mapped — "
+        f"{time.monotonic() - t0:.1f}s",
+        flush=True,
+    )
+    return total
 
 
 def validate_snapshot_geography() -> dict[str, Any]:

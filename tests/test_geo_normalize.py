@@ -1,6 +1,8 @@
 from jobboards.geo.normalize import (
+    admin1_compatible,
     fix_mojibake,
     is_generic_institution,
+    normalize_admin1,
     normalize_name,
     parse_location,
     resolution_input_key,
@@ -34,6 +36,7 @@ def test_parse_location_city_state():
     loc = parse_location("Seattle, WA")
     assert loc["city"] == "Seattle"
     assert loc["country_code"] == "us"
+    assert loc["admin1"] in {"washington", "Washington"}
     assert loc["too_coarse"] is False
 
 
@@ -42,7 +45,27 @@ def test_parse_remote():
     assert loc["is_remote"] is True
 
 
+def test_parse_remote_usa():
+    loc = parse_location("Remote, USA")
+    assert loc["is_remote"] is True
+
+
+def test_admin1_code_and_name_compatible():
+    assert admin1_compatible("NC", "North Carolina", "us")
+    assert admin1_compatible("Delaware", "DE", "us")
+    assert not admin1_compatible("NC", "DE", "us")
+    de = normalize_admin1("Delaware", "us")
+    assert de["code"] == "DE"
+
+
 def test_resolution_key_stable_for_formatting():
     k1 = resolution_input_key("Cornell University", "Ithaca, New York (US)")
     k2 = resolution_input_key("Cornell  University", "Ithaca, NY")
     assert k1 == k2
+
+
+def test_generic_short_tokens():
+    assert is_generic_institution("U")
+    assert is_generic_institution("USA")
+    assert is_generic_institution("East")
+    assert is_generic_institution("Royal")

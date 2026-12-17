@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Iterator, Optional
 from urllib.request import Request, urlopen
 
-from jobboards.geo.normalize import normalize_name
+from jobboards.geo.normalize import admin1_compatible, normalize_admin1, normalize_name
 
 import os
 
@@ -631,32 +631,76 @@ def lookup_city(
     country_code: Optional[str] = None,
     admin1: Optional[str] = None,
 ) -> list[sqlite3.Row]:
-    if country_code:
-        rows = conn.execute(
-            """
-            SELECT c.* FROM cities c
-            WHERE c.normalized_name = ? AND c.country_code = ?
-            ORDER BY c.population DESC
-            """,
-            (normalized_city, country_code.lower()),
-        ).fetchall()
+    """
+    Look up cities by normalized name, including alternate names.
+
+    When an explicit admin1 constraint is supplied, never silently fall back to
+    a different state/province (e.g. Wilmington, Delaware must not become NC).
+    """
+    cc = country_code.lower() if country_code else None
+    # Prefer indexed canonical lookup first; only consult city_names if needed.
+    if cc:
+        rows = list(
+            conn.execute(
+                """
+                SELECT c.* FROM cities c
+                WHERE c.normalized_name = ? AND c.country_code = ?
+                ORDER BY c.population DESC
+                """,
+                (normalized_city, cc),
+            )
+        )
     else:
-        rows = conn.execute(
-            """
-            SELECT c.* FROM cities c
-            WHERE c.normalized_name = ?
-            ORDER BY c.population DESC
-            """,
-            (normalized_city,),
-        ).fetchall()
-    if admin1 and rows:
-        admin_n = normalize_name(admin1)
-        filtered = [
-            r
-            for r in rows
-            if normalize_name(r["admin1"] or "") == admin_n
-            or admin_n in normalize_name(r["admin1"] or "")
-        ]
-        if filtered:
-            return filtered
-    return list(rows)
+        rows = list(
+            conn.execute(
+                """
+                SELECT c.* FROM cities c
+                WHERE c.normalized_name = ?
+                ORDER BY c.population DESC
+                """,
+                (normalized_city,),
+            )
+        )
+
+    if not rows:
+        if cc:
+            alt_ids = [
+                r[0]
+                for r in conn.execute(
+                    """
+                    SELECT DISTINCT cn.geonames_id
+                    FROM city_names cn
+                    JOIN cities c ON c.geonames_id = cn.geonames_id
+                    WHERE cn.normalized_name = ? AND c.country_code = ?
+                    """,
+                    (normalized_city, cc),
+                )
+            ]
+        else:
+            alt_ids = [
+                r[0]
+                for r in conn.execute(
+                    "SELECT DISTINCT geonames_id FROM city_names WHERE normalized_name = ?",
+                    (normalized_city,),
+                )
+            ]
+        if alt_ids:
+            placeholders = ",".join("?" for _ in alt_ids)
+            rows = list(
+                conn.execute(
+                    f"""
+                    SELECT c.* FROM cities c
+                    WHERE c.geonames_id IN ({placeholders})
+                    ORDER BY c.population DESC
+                    """,
+                    alt_ids,
+                )
+            )
+
+    if not admin1:
+        return rows
+
+    filtered = [r for r in rows if admin1_compatible(admin1, r["admin1"], cc)]
+    # Explicit admin constraint: return only matches (possibly empty).
+    # Do not discard the constraint when filtering yields zero.
+    return filtered

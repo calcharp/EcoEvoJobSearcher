@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
-from jobboards.geo.normalize import normalize_name, parse_location
+from jobboards.geo.normalize import normalize_admin1, normalize_name, parse_location
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 DEFAULT_OVERRIDES_PATH = ROOT / "data" / "geo-overrides.json"
@@ -82,14 +82,22 @@ def find_override(
     data = overrides or load_overrides()
     inst_n = normalize_name(institution)
     loc = parse_location(location)
+    admin = normalize_admin1(loc.get("admin1"), loc.get("country_code"))
     for ov in data.get("overrides") or []:
         match = ov.get("match") or {}
         if match.get("institution_normalized") and match["institution_normalized"] != inst_n:
             continue
         if match.get("country_code") and match["country_code"] != (loc["country_code"] or ""):
             continue
-        if match.get("city_normalized") and match["city_normalized"] != normalize_name(loc["city"] or ""):
+        if match.get("city_normalized") and match["city_normalized"] != normalize_name(
+            loc["city"] or ""
+        ):
             continue
+        if match.get("admin1_code"):
+            want = str(match["admin1_code"]).upper()
+            have = (admin.get("code") or "").upper()
+            if have != want:
+                continue
         lat, lon = ov.get("latitude"), ov.get("longitude")
         if lat is None or lon is None:
             continue

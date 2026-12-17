@@ -26,7 +26,9 @@ from jobboards.geocode import (
     list_map_jobs,
     map_coverage_summary,
     run_geocode_all,
+    run_job_geocode_all,
 )
+from jobboards.geo.store import GeoPublishSnapshot
 from jobboards.notes import parse_notes_thread
 from jobboards.scrape.runner import ScrapeState, scrape_all
 from jobboards.subjects import subject_term_counts
@@ -52,6 +54,7 @@ def enrich_export_job(
     job: dict[str, Any],
     include_detail: bool = False,
     source_rows_by_url: dict[str, list[dict[str, Any]]] | None = None,
+    geo_snap: GeoPublishSnapshot | None = None,
 ) -> dict[str, Any]:
     job = dict(job)
     if job.get("source") == "evoldir":
@@ -80,10 +83,14 @@ def enrich_export_job(
         job["notes_thread"] = parse_notes_thread(notes_raw)
     job["has_notes_thread"] = len(job["notes_thread"]) > 1
 
-    geo = get_job_geo(job.get("institution", ""), job.get("location"))
-    job["map_status"] = get_place_map_status(
-        job.get("institution", ""), job.get("location")
-    )
+    if geo_snap is not None:
+        geo = geo_snap.geo_for_job(job)
+        job["map_status"] = geo_snap.map_status_for_job(job)
+    else:
+        geo = get_job_geo(job.get("institution", ""), job.get("location"))
+        job["map_status"] = get_place_map_status(
+            job.get("institution", ""), job.get("location")
+        )
     if geo:
         job["map_geo"] = {
             "id": job["id"],
@@ -263,7 +270,8 @@ def publish(
     if geocode_limit != 0:
         geo_t0 = time.monotonic()
         geocode_pending_loop(geocode_limit)
-        print(f"Geocoded pending places in {time.monotonic() - geo_t0:.1f}s")
+        run_job_geocode_all(max_total=geocode_limit)
+        print(f"Geocoded pending places/jobs in {time.monotonic() - geo_t0:.1f}s")
     elif is_github_actions():
         print("Skipping geocode on CI (offline resolutions already in jobs.db)")
 
@@ -271,13 +279,40 @@ def publish(
     from jobboards.db import source_rows_by_url
 
     siblings_map = source_rows_by_url()
+    geo_snap = GeoPublishSnapshot.load()
     export_jobs = [
-        enrich_export_job(job, include_detail=True, source_rows_by_url=siblings_map)
+        enrich_export_job(
+            job,
+            include_detail=True,
+            source_rows_by_url=siblings_map,
+            geo_snap=geo_snap,
+        )
         for job in all_jobs
     ]
 
-    mapped, missing = list_map_jobs(sort="posted_at", order="desc")
-    geo_summary = map_coverage_summary()
+    mapped = []
+    missing = 0
+    for job in export_jobs:
+        geo = job.get("map_geo")
+        if geo and geo.get("lat") is not None:
+            mapped.append(
+                {
+                    "id": job["id"],
+                    "institution": job.get("institution"),
+                    "location": job.get("location"),
+                    "subject_area": job.get("subject_area"),
+                    "title": job.get("title"),
+                    "lat": geo["lat"],
+                    "lon": geo["lon"],
+                    "geo_precision": geo.get("geo_precision"),
+                    "posted_at": job.get("posted_at"),
+                    "apply_by": job.get("apply_by"),
+                    "source": job.get("source"),
+                }
+            )
+        else:
+            missing += 1
+    geo_summary = geo_snap.coverage_summary(all_jobs)
     stats = job_stats()
     bounds = job_date_bounds()
     terms = subject_term_counts(min_count=2)
