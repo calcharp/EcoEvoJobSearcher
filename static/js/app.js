@@ -1323,6 +1323,10 @@
     const instLine = inst || loc
       ? `<p class="job-card-institution">${instBtn}${inst && loc ? " · " : ""}${locSpan}</p>`
       : "";
+    const updatedLabel = cardUpdatedLabel(job);
+    const updatedLine = updatedLabel
+      ? `<p class="job-card-updated">Updated ${esc(updatedLabel)}</p>`
+      : "";
 
     return `
       <div class="job-card-wrap${focused}${bookmarked ? " is-shortlisted" : ""}" data-job-id="${escAttr(job.id)}">
@@ -1338,6 +1342,7 @@
           </a>
           ${instLine}
           ${deadlineColumnHtml(job)}
+          ${updatedLine}
         </div>
         <div class="job-card-actions">
           <button type="button" class="job-card-bookmark${bookmarked ? " is-active" : ""}" data-job-id="${escAttr(job.id)}" aria-pressed="${bookmarked ? "true" : "false"}" title="${bookmarked ? "Remove from shortlist" : "Add to shortlist"}" aria-label="${bookmarked ? "Remove from shortlist" : "Add to shortlist"}">
@@ -1348,6 +1353,25 @@
           </button>
         </div>
       </div>`;
+  }
+
+  function cardUpdatedLabel(job) {
+    const display = String(job?.updated_display || "").trim();
+    if (display && display !== "—") return display;
+    const iso = job?.updated_at;
+    if (!iso) return "";
+    try {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      return d.toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+    } catch {
+      return "";
+    }
   }
 
   function shortPostedFallback(job) {
@@ -1434,6 +1458,7 @@
       });
     }
     const position = stack.find((f) => f.type === "position");
+    const location = stack.find((f) => f.type === "location");
     return {
       source: "all",
       sort: document.getElementById("sort-filter")?.value || "posted_at",
@@ -1443,6 +1468,7 @@
       openOnly: stack.some((f) => f.type === "open"),
       recentOnly: stack.some((f) => f.type === "recent"),
       positionType: position?.value || "all",
+      locationMode: location?.value || "all",
       institution: stack.find((f) => f.type === "institution")?.value || "",
     };
   }
@@ -1459,6 +1485,7 @@
       openOnly: false,
       recentOnly: false,
       positionType: "all",
+      locationMode: "all",
       institution: "",
     });
   }
@@ -2274,6 +2301,15 @@
     });
   }
 
+  function wireLocationFilter() {
+    const sel = document.getElementById("location-filter");
+    if (!sel) return;
+    sel.addEventListener("change", () => {
+      if (!window.JobBoardsFilters?.setLocationFilter) return;
+      JobBoardsFilters.setLocationFilter(sel.value || "all");
+    });
+  }
+
   function syncPrimaryControls(filters) {
     const clauses = filters.filter((f) => f.type === "clause");
     const first = clauses[0];
@@ -2294,6 +2330,12 @@
       const pos = filters.find((f) => f.type === "position");
       const want = pos?.value || "all";
       if (posSel.value !== want) posSel.value = want;
+    }
+    const locSel = document.getElementById("location-filter");
+    if (locSel) {
+      const loc = filters.find((f) => f.type === "location");
+      const want = loc?.value || "all";
+      if (locSel.value !== want) locSel.value = want;
     }
   }
 
@@ -2902,6 +2944,7 @@
       wirePrimarySearch();
       wireSourceFilter();
       wirePositionFilter();
+      wireLocationFilter();
       wireFiltersUi();
       wireViewSwitch();
       if (window.JobBoardsDateRange) {

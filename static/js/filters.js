@@ -75,6 +75,7 @@
       if (f.to != null) out.to = f.to;
     }
     if (f.type === "position" && f.value != null) out.value = f.value;
+    if (f.type === "location" && f.value != null) out.value = f.value;
     if (f.type === "institution" && f.value != null) out.value = f.value;
     if (f.join != null) out.join = f.join;
     if (f.bounds != null) out.bounds = f.bounds;
@@ -173,8 +174,14 @@
     const ptype = (params.get("ptype") || "").trim();
     if (ptype && ptype !== "all") {
       const label =
-        (window.JobBoardsStaticQuery && JobBoardsStaticQuery.positionOptionLabel(ptype)) || ptype;
+        (window.JobBoardsStaticQuery && window.JobBoardsStaticQuery.positionOptionLabel(ptype)) || ptype;
       filters.push({ id: makeId(), type: "position", value: ptype, label: `Type: ${label}` });
+    }
+    const loc = (params.get("loc") || "").trim();
+    if (loc === "mapped" || loc === "unmapped") {
+      const label =
+        (window.JobBoardsStaticQuery && window.JobBoardsStaticQuery.locationOptionLabel(loc)) || loc;
+      filters.push({ id: makeId(), type: "location", value: loc, label: `Location: ${label}` });
     }
     const inst = (params.get("inst") || "").trim();
     if (inst) {
@@ -230,6 +237,8 @@
         params.set("recent", "1");
       } else if (f.type === "position" && f.value && f.value !== "all") {
         params.set("ptype", f.value);
+      } else if (f.type === "location" && (f.value === "mapped" || f.value === "unmapped")) {
+        params.set("loc", f.value);
       } else if (f.type === "institution" && f.value) {
         params.set("inst", f.value);
       }
@@ -360,8 +369,21 @@
       if (value && value !== "all") {
         const label =
           filter.label ||
-          `Type: ${(window.JobBoardsStaticQuery && JobBoardsStaticQuery.positionOptionLabel(value)) || value}`;
+          `Type: ${(window.JobBoardsStaticQuery && window.JobBoardsStaticQuery.positionOptionLabel(value)) || value}`;
         stack.push({ id: makeId(), type: "position", value, label });
+      }
+      notify();
+      return;
+    }
+
+    if (filter.type === "location") {
+      stack = stack.filter((f) => f.type !== "location");
+      const value = String(filter.value || "").trim();
+      if (value === "mapped" || value === "unmapped") {
+        const label =
+          filter.label ||
+          `Location: ${(window.JobBoardsStaticQuery && window.JobBoardsStaticQuery.locationOptionLabel(value)) || value}`;
+        stack.push({ id: makeId(), type: "location", value, label });
       }
       notify();
       return;
@@ -545,8 +567,23 @@
     const v = String(value || "").trim();
     if (v && v !== "all") {
       const label =
-        (window.JobBoardsStaticQuery && JobBoardsStaticQuery.positionOptionLabel(v)) || v;
+        (window.JobBoardsStaticQuery && window.JobBoardsStaticQuery.positionOptionLabel(v)) || v;
       stack.push({ id: makeId(), type: "position", value: v, label: `Type: ${label}` });
+    }
+    notify();
+  }
+
+  function getLocationFilter() {
+    return stack.find((f) => f.type === "location") || null;
+  }
+
+  function setLocationFilter(value) {
+    stack = stack.filter((f) => f.type !== "location");
+    const v = String(value || "").trim();
+    if (v === "mapped" || v === "unmapped") {
+      const label =
+        (window.JobBoardsStaticQuery && window.JobBoardsStaticQuery.locationOptionLabel(v)) || v;
+      stack.push({ id: makeId(), type: "location", value: v, label: `Location: ${label}` });
     }
     notify();
   }
@@ -603,6 +640,8 @@
     toggleRecentFilter,
     getPositionFilter,
     setPositionFilter,
+    getLocationFilter,
+    setLocationFilter,
     setInstitutionFilter,
     buildApiParams,
     buildIndexQuery,

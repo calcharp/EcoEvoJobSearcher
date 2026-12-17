@@ -181,6 +181,28 @@
     return have === want;
   }
 
+  function jobIsMapped(job) {
+    if (!job) return false;
+    if (job.map_status === "mapped") return true;
+    if (job.map_status === "pending" || job.map_status === "unresolved") return false;
+    const geo = job.map_geo;
+    return !!(geo && geo.lat != null && geo.lon != null);
+  }
+
+  function matchesLocation(job, locationMode) {
+    if (!locationMode || locationMode === "all") return true;
+    const mapped = jobIsMapped(job);
+    if (locationMode === "mapped") return mapped;
+    if (locationMode === "unmapped") return !mapped;
+    return true;
+  }
+
+  function locationOptionLabel(value) {
+    if (value === "mapped") return "On map";
+    if (value === "unmapped") return "Not on map";
+    return value;
+  }
+
   function positionOptionLabel(value) {
     const hit = POSITION_OPTIONS.find((o) => o.value === value);
     return hit ? hit.label : value;
@@ -211,6 +233,7 @@
     out = out.filter((j) => matchesOpen(j, opts.openOnly));
     out = out.filter((j) => matchesRecent(j, opts.recentOnly));
     out = out.filter((j) => matchesPosition(j, opts.positionType));
+    out = out.filter((j) => matchesLocation(j, opts.locationMode));
     out = out.filter((j) => matchesInstitution(j, opts.institution));
     return sortJobs(out, opts.sort, opts.order);
   }
@@ -220,10 +243,13 @@
     jobMatchesTerm,
     classifyPosition,
     matchesPosition,
+    matchesLocation,
+    jobIsMapped,
     matchesInstitution,
     normalizeInstitutionKey,
     positionOptions: POSITION_OPTIONS,
     positionOptionLabel,
+    locationOptionLabel,
     decodeField,
   };
 })();

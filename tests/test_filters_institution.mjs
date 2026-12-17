@@ -90,3 +90,27 @@ test("clear returns open-only defaults", () => {
   assert.ok(!stack.some((f) => f.type === "recent"));
   assert.ok(!stack.some((f) => f.type === "institution"));
 });
+
+test("location query param is parsed and encoded", () => {
+  const stack = F.parseUrlOrDefaults("?open=1&loc=unmapped");
+  assert.ok(stack.some((f) => f.type === "location" && f.value === "unmapped"));
+  F.init(stack);
+  assert.match(F.toUrl(), /loc=unmapped/);
+  F.setLocationFilter("mapped");
+  assert.match(F.toUrl(), /loc=mapped/);
+  assert.ok(!F.getStack().some((f) => f.type === "location" && f.value === "unmapped"));
+  F.setLocationFilter("all");
+  assert.doesNotMatch(F.toUrl(), /loc=/);
+});
+
+test("matchesLocation filters mapped vs unmapped", () => {
+  const mapped = { map_status: "mapped", map_geo: { lat: 1, lon: 2 } };
+  const unresolved = { map_status: "unresolved" };
+  const pending = { map_status: "pending" };
+  assert.equal(Q.matchesLocation(mapped, "mapped"), true);
+  assert.equal(Q.matchesLocation(mapped, "unmapped"), false);
+  assert.equal(Q.matchesLocation(unresolved, "unmapped"), true);
+  assert.equal(Q.matchesLocation(pending, "mapped"), false);
+  assert.equal(Q.jobIsMapped(mapped), true);
+  assert.equal(Q.jobIsMapped(unresolved), false);
+});
